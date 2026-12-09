@@ -37,7 +37,11 @@ func runProgram(model tea.Model) (tea.Model, error) {
 	Log.Pause()
 	defer Log.Resume()
 
-	return tea.NewProgram(model).Run()
+	finalModel, err := tea.NewProgram(model, tea.WithAltScreen()).Run()
+	if err == nil {
+		fmt.Print(finalModel.View())
+	}
+	return finalModel, err
 }
 
 type selectItem struct {
