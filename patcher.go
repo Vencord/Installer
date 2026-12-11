@@ -50,6 +50,7 @@ type DiscordInstall struct {
 	resourcesPath string // app-{VERSION}/resources
 	isPatched     bool
 	isFlatpak     bool
+	isPhoenix     bool // native Rust client (GPUI); no Electron/app.asar to patch
 	isOpenAsar    *bool
 	relaunchInfo  *RunningDiscord
 }
@@ -91,6 +92,10 @@ func patchAppAsar(dir string) (err error) {
 }
 
 func (di *DiscordInstall) patch() error {
+	if err := di.ensureNotPhoenix(); err != nil {
+		Log.Error(err.Error())
+		return err
+	}
 	Log.Info("Patching " + di.path + "...")
 	if LatestHash != InstalledHash {
 		if err := InstallLatestBuilds(); err != nil {
@@ -202,6 +207,10 @@ func unpatchAppAsar(dir string) (errOut error) {
 }
 
 func (di *DiscordInstall) unpatch() error {
+	if err := di.ensureNotPhoenix(); err != nil {
+		Log.Error(err.Error())
+		return err
+	}
 	Log.Info("Unpatching " + di.path + "...")
 
 	PreparePatch(di)

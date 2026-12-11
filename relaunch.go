@@ -78,6 +78,11 @@ func getFlatpakAppId(p string) string {
 }
 
 func (di *DiscordInstall) FindRunning() *RunningDiscord {
+	if di.isPhoenix {
+		// Phoenix is single-instance with its own handoff; relaunching it
+		// from the installer is not supported.
+		return nil
+	}
 	return di.findRunningInstance()
 }
 
@@ -86,6 +91,10 @@ func (di *DiscordInstall) ClearPendingRelaunch() {
 }
 
 func (di *DiscordInstall) RelaunchKilled() (bool, error) {
+	if di.isPhoenix {
+		di.relaunchInfo = nil
+		return false, nil
+	}
 	info := di.relaunchInfo
 	di.relaunchInfo = nil
 	if info == nil || (info.exe == "" && info.flatpak == "") {
@@ -95,6 +104,9 @@ func (di *DiscordInstall) RelaunchKilled() (bool, error) {
 }
 
 func (di *DiscordInstall) Relaunch(fallback *RunningDiscord) error {
+	if di.isPhoenix {
+		return errors.New("Phoenix installs cannot be relaunched by the installer")
+	}
 	info := di.findRunningInstance()
 	if info != nil {
 		if err := killRunningInstance(di, info); err != nil {

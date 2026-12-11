@@ -84,6 +84,10 @@ func main() {
 	var uninstallFlag = flag.Bool("uninstall", false, "Uninstall Vencord")
 	var installOpenAsarFlag = flag.Bool("install-openasar", false, "Install OpenAsar")
 	var uninstallOpenAsarFlag = flag.Bool("uninstall-openasar", false, "Uninstall OpenAsar")
+	var phoenixFlag = flag.Bool("phoenix", false, "Download and patch the latest Discord Phoenix (native Rust) build for this machine")
+	var phoenixOutputFlag = flag.String("phoenix-output", "", "Output path for the patched Phoenix build (default: ~/Applications/Discord Phoenix on macOS)")
+	var phoenixLaunchFlag = flag.Bool("phoenix-launch", false, "Launch the patched Phoenix build after patching (use with --phoenix)")
+	var phoenixNoExperimentsFlag = flag.Bool("phoenix-no-experiments", false, "Skip the optional Experiments unlock when patching Phoenix (use with --phoenix)")
 	var locationFlag = flag.String("location", "", "The location of the Discord install to modify")
 	var branchFlag = flag.String("branch", "", "The branch of Discord to modify [auto|stable|ptb|canary]")
 	flag.Parse()
@@ -95,7 +99,7 @@ func main() {
 
 	if *versionFlag {
 		fmt.Println(
-			styleBoldCyan.Sprint("Vencord Installer Cli"),
+			styleBoldCyan.Sprint("Vencord Installer Cli (Phoenix fork)"),
 			styleGreen.Sprint(buildinfo.InstallerTag),
 			styleFaint.Sprint("("+buildinfo.InstallerGitHash+")"),
 		)
@@ -113,6 +117,13 @@ func main() {
 		if err := UpdateSelf(); err != nil {
 			Log.Error("Failed to update self:", err)
 			exitFailure()
+		}
+		exitSuccess()
+	}
+
+	if *phoenixFlag {
+		if err := installPhoenix(*phoenixOutputFlag, *phoenixNoExperimentsFlag, *phoenixLaunchFlag); err != nil {
+			die(err.Error())
 		}
 		exitSuccess()
 	}
@@ -266,7 +277,10 @@ func isStdinTerminal() bool {
 }
 
 func handleCliPostPatchRelaunch(di *DiscordInstall, canPrompt bool) {
-	name := branchDisplayName(di.branch)
+	if di.isPhoenix {
+		return
+	}
+	name := branchDisplayNameFor(di)
 
 	if runtime.GOOS == "windows" {
 		relaunched, err := di.RelaunchKilled()
@@ -341,6 +355,7 @@ func handlePromptError(err error) {
 
 func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall, error) {
 	discords = FindDiscords()
+	sortClassicFirst(discords)
 
 	if branch == "auto" {
 		for _, b := range []string{"stable", "canary", "ptb"} {
@@ -577,10 +592,12 @@ func runCustomLocation() (*DiscordInstall, error) {
 }
 
 func formatDiscordSelectItem(install *DiscordInstall, maxItemWidth, maxDetailWidth int) (selectItem, bool) {
-	branch := branchDisplayName(install.branch)
+	branch := branchDisplayNameFor(install)
 	sep := " - "
 	badge := ""
-	if install.isPatched {
+	if install.isPhoenix {
+		badge = " [Phoenix/Rust - use --phoenix]"
+	} else if install.isPatched {
 		badge = " [Vencord Installed]"
 	}
 
@@ -606,11 +623,13 @@ func formatDiscordSelectItem(install *DiscordInstall, maxItemWidth, maxDetailWid
 		active = styleBoldCyan.Sprint(truncated)
 		inactive = truncated
 		selected = truncated
-		suffixCut = install.isPatched
+		suffixCut = install.isPatched || install.isPhoenix
 	}
 
 	details := wrapDetailLine("Path", install.path, maxDetailWidth, nil)
-	if suffixCut {
+	if install.isPhoenix {
+		details += "\n" + wrapDetailLine("Note", "Native Rust client: Vencord cannot patch it. Run with --phoenix instead.", maxDetailWidth, styleYellow)
+	} else if suffixCut {
 		details += "\n" + wrapDetailLine("Status", "Vencord Installed", maxDetailWidth, styleGreen)
 	}
 

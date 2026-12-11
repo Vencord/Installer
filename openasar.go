@@ -64,6 +64,9 @@ func (di *DiscordInstall) IsOpenAsar() (retBool bool) {
 }
 
 func (di *DiscordInstall) InstallOpenAsar() error {
+	if err := di.ensureNotPhoenix(); err != nil {
+		return err
+	}
 	PreparePatch(di)
 
 	asarFile, err := FindAsarFile(di.resourcesPath)
@@ -97,6 +100,9 @@ func (di *DiscordInstall) InstallOpenAsar() error {
 }
 
 func (di *DiscordInstall) UninstallOpenAsar() error {
+	if err := di.ensureNotPhoenix(); err != nil {
+		return err
+	}
 	PreparePatch(di)
 
 	dir := di.resourcesPath

@@ -121,8 +121,12 @@ func ParseDiscord(p, _ string) *DiscordInstall {
 
 	isPatched := false
 
+	isPhoenix := false
 	if isResourcesFolderValid(resources) {
 		isPatched = isResourcesFolderPatched(resources)
+	} else if ExistsFile(p) && !IsDirectory(p) {
+		// Bare executable (Phoenix AppImage/distro layout): no resources/app.asar.
+		isPhoenix = true
 	} else {
 		// Log.Warn("Tried to parse invalid Location:", p)
 		return nil
@@ -134,6 +138,7 @@ func ParseDiscord(p, _ string) *DiscordInstall {
 		resourcesPath: resources,
 		isPatched:     isPatched,
 		isFlatpak:     needsFlatpakResolve,
+		isPhoenix:     isPhoenix,
 	}
 }
 

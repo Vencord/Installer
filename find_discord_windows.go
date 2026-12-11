@@ -51,12 +51,25 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 		}
 	}
 
-	if resourcesPath == "" {
-		return nil
-	}
-
 	if branch == "" {
 		branch = GetBranch(p)
+	}
+
+	if resourcesPath == "" {
+		// Phoenix (native Rust) installs keep Discord.exe/DiscordDevelopment.exe
+		// next to app-<ver>/ with no resources/app.asar. Surface them too.
+		if detectPhoenixWindowsDir(p) {
+			Log.Debug("Found Phoenix (Rust) Discord install at ", p)
+			return &DiscordInstall{
+				path:          p,
+				branch:        branch,
+				resourcesPath: path.Join(p, "app-phoenix", "resources"),
+				isPatched:     false,
+				isFlatpak:     false,
+				isPhoenix:     true,
+			}
+		}
+		return nil
 	}
 
 	return &DiscordInstall{
@@ -65,6 +78,7 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 		resourcesPath: resourcesPath,
 		isPatched:     isPatched,
 		isFlatpak:     false,
+		isPhoenix:     detectPhoenixWindowsDir(p),
 	}
 }
 
@@ -88,6 +102,10 @@ func FindDiscords() []any {
 }
 
 func PreparePatch(di *DiscordInstall) {
+	if di.isPhoenix {
+		Log.Debug("PreparePatch: Phoenix install, leaving running instance alone:", di.path)
+		return
+	}
 	killLock.Lock()
 	defer killLock.Unlock()
 

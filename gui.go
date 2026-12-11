@@ -386,6 +386,10 @@ func handleOpenAsar() {
 	if choice == nil {
 		return
 	}
+	if choice.ensureNotPhoenix() != nil {
+		ShowErrorModal("This is a Discord Phoenix (Rust) install.", phoenixUnsupportedExplanation(), "https://vencord.dev/support/#Failed-to-patch-this-Install")
+		return
+	}
 	if acceptedOpenAsar || choice.IsOpenAsar() {
 		handleOpenAsarConfirmed(choice)
 		return
@@ -403,7 +407,7 @@ func preparePostPatchRelaunch(di *DiscordInstall) {
 		return
 	}
 
-	name := branchDisplayName(di.branch)
+	name := branchDisplayNameFor(di)
 	if runtime.GOOS == "windows" {
 		relaunched, err := di.RelaunchKilled()
 		if err != nil {
@@ -481,6 +485,11 @@ func HandleInsufficientPermissions() {
 }
 
 func (di *DiscordInstall) Patch() {
+	if di.ensureNotPhoenix() != nil {
+		ShowErrorModal("This is a Discord Phoenix (Rust) install.", phoenixUnsupportedExplanation(), "https://vencord.dev/support/#Failed-to-patch-this-Install")
+		di.ClearPendingRelaunch()
+		return
+	}
 	if CheckScuffedInstall() {
 		return
 	}
@@ -494,6 +503,11 @@ func (di *DiscordInstall) Patch() {
 }
 
 func (di *DiscordInstall) Unpatch() {
+	if di.ensureNotPhoenix() != nil {
+		ShowErrorModal("This is a Discord Phoenix (Rust) install.", phoenixUnsupportedExplanation(), "https://vencord.dev/support/#Failed-to-patch-this-Install")
+		di.ClearPendingRelaunch()
+		return
+	}
 	if err := di.unpatch(); err != nil {
 		di.ClearPendingRelaunch()
 		handleErr(di, err, "unpatch")
@@ -790,7 +804,7 @@ func PostActionModal(id, title, shortDesc, fallbackDesc string) g.Widget {
 		g.Custom(func() {
 			description := fallbackDesc
 			if relaunchTarget != nil {
-				description = shortDesc + "\n\n" + branchDisplayName(relaunchTarget.branch) + " is currently running. Would you like to relaunch it now?"
+				description = shortDesc + "\n\n" + branchDisplayNameFor(relaunchTarget) + " is currently running. Would you like to relaunch it now?"
 			} else if relaunchNote != "" {
 				description = shortDesc + "\n\n" + relaunchNote
 			}
@@ -1112,12 +1126,15 @@ func renderInstallListSection(candidates []any, maxListHeight float32) g.Widget 
 
 		g.RangeBuilder("Discords", discords, func(i int, v any) g.Widget {
 			d := v.(*DiscordInstall)
-			label := branchDisplayName(d.branch)
+			label := branchDisplayNameFor(d)
 
 			items := []alignedRowItem{
 				rowAlignedRadio(label+"##discord_"+strconv.Itoa(i), radioIdx == i, radioFont, makeRadioOnChange(i)),
 			}
 
+			if d.isPhoenix {
+				items = append(items, rowAlignedLabel("[Phoenix/Rust]", ThemeAccentBlue, badgeFont))
+			}
 			if d.isPatched {
 				items = append(items, rowAlignedLabel("[Vencord Installed]", ThemeAccentGreen, badgeFont))
 			}

@@ -30,6 +30,22 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 
 	resources := path.Join(p, "/Contents/Resources")
 	if !isResourcesFolderValid(resources) {
+		// Phoenix (native Rust) bundles have no app.asar. Still surface
+		// them so users get a clear explanation instead of "not found".
+		if detectPhoenixAppBundle(p) {
+			if branch == "" {
+				branch = GetBranch(strings.TrimSuffix(p, ".app"))
+			}
+			Log.Debug("Found Phoenix (Rust) Discord install at", p)
+			return &DiscordInstall{
+				path:          p,
+				branch:        branch,
+				resourcesPath: resources,
+				isPatched:     false,
+				isFlatpak:     false,
+				isPhoenix:     true,
+			}
+		}
 		return nil
 	}
 
@@ -43,6 +59,7 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 		resourcesPath: resources,
 		isPatched:     isResourcesFolderPatched(resources),
 		isFlatpak:     false,
+		isPhoenix:     detectPhoenixAppBundle(p),
 	}
 }
 

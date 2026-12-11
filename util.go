@@ -80,6 +80,14 @@ func GetBranch(name string) string {
 	return "stable"
 }
 
+func branchDisplayNameFor(di *DiscordInstall) string {
+	name := branchDisplayName(di.branch)
+	if di.isPhoenix {
+		return name + " (Phoenix/Rust)"
+	}
+	return name
+}
+
 func branchDisplayName(branch string) string {
 	switch branch {
 	case "ptb":
