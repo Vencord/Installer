@@ -69,7 +69,7 @@ func isIgnoredHelperBinary(exePath string) bool {
 }
 
 func getFlatpakAppId(p string) string {
-	for _, segment := range strings.Split(path.ToSlash(p), "/") {
+	for segment := range strings.SplitSeq(path.ToSlash(p), "/") {
 		if strings.HasPrefix(segment, "com.discordapp.") {
 			return segment
 		}

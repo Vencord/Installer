@@ -1,4 +1,4 @@
-.PHONY: all clean build help
+.PHONY: all clean build test help
 
 PLATFORM 	?= $(shell go env GOOS)
 ARCH		?= $(shell go env GOARCH)
@@ -114,6 +114,21 @@ else # PLATFORM
 	chmod +x build/VencordInstaller$(POSTFIX)-$(PLATFORM)
 endif
 
+GO_FILE_TEMPLATE := $(foreach group,GoFiles CgoFiles,\
+	{{range .$(group)}}"{{$$.Dir}}/{{.}}" {{end}})
+
+test: SHELL := bash
+test: .SHELLFLAGS := -o pipefail -c
+test: export CGO_ENABLED := $(CGO)
+test: export GOOS := $(PLATFORM)
+test: export GOARCH := $(ARCH)
+test: export GOFLAGS := $(GOFLAGS) "-tags=$(TAGS)"
+test:
+	@go vet ./...
+	@go list -f '$(GO_FILE_TEMPLATE)' ./... | \
+		xargs gopls check -severity=hint | \
+		sed "s|^$$PWD/||"
+
 clean:
 	rm -rf build
 
@@ -124,6 +139,7 @@ help:
 		'Targets:' \
 		'  help     Show this help page' \
 		'  build    Build the project (default)' \
+		'  test     Run go vet and gopls checks (including hints)' \
 		'  clean    Remove build artifacts' \
 		'' \
 		'Options:' \

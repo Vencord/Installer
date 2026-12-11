@@ -43,9 +43,9 @@ func readFlatpakID(procDir string) string {
 		return ""
 	}
 
-	for _, line := range strings.Split(string(data), "\n") {
-		if strings.HasPrefix(line, "name=") {
-			return strings.TrimSpace(strings.TrimPrefix(line, "name="))
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if name, ok := strings.CutPrefix(line, "name="); ok {
+			return strings.TrimSpace(name)
 		}
 	}
 	return ""

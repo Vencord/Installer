@@ -471,10 +471,7 @@ func wrapDetailLine(label, value string, maxWidth int, valueStyle *color.Color) 
 		lines = append(lines, styleFaint.Sprint(truncateEnd("  "+label+":", maxWidth)))
 	}
 
-	contLimit := maxWidth - len([]rune(continuationIndent))
-	if contLimit < 1 {
-		contLimit = 1
-	}
+	contLimit := max(maxWidth-len([]rune(continuationIndent)), 1)
 
 	for len(runes) > 0 {
 		end := findWrapBreak(runes, contLimit)

@@ -130,7 +130,7 @@ func DeleteOldExecutable() {
 		return
 	}
 
-	for attempts := 0; attempts < 10; attempts += 1 {
+	for range 10 {
 		err = os.Remove(ownExePath + ".old")
 
 		if err == nil || errors.Is(err, os.ErrNotExist) {
