@@ -466,7 +466,10 @@ func HandleScuffedInstall() {
 	g.OpenPopup("#scuffed-install")
 }
 
-const fullDiskAccessRetry = "If access is already enabled, remove Vencord Installer from the list, add it again, and restart the installer."
+const fullDiskAccessNotice = "Open Full Disk Access in System Settings.\n\n" +
+	"If Vencord Installer is already listed, select it and click (-) to REMOVE it. " +
+	"Just toggling the switch won't work.\n" +
+	"Click (+) to add it back, enable access, then restart the installer."
 
 func fullDiskAccessButton() g.Widget {
 	return fontSemiBold(20).style().To(
@@ -1077,7 +1080,7 @@ func renderInstallListSection(candidates []any, maxListHeight float32) g.Widget 
 				ThemeAccentRed,
 				ThemeBgVisualRed,
 				"Permission denied while looking for Discord",
-				"Enable Full Disk Access for Vencord Installer in System Settings, then click Refresh. "+fullDiskAccessRetry,
+				fullDiskAccessNotice+"\n\nIf it's not listed, add Vencord Installer with (+), enable access, then click Refresh.",
 				fullDiskAccessButton(),
 			)
 		}, nil},
@@ -1386,7 +1389,8 @@ func renderInstaller() g.Widget {
 			"You're installing OpenAsar at your own risk. If you run into issues with OpenAsar,\n"+
 			"no support will be provided, join the OpenAsar Server instead!\n\n"+
 			"To install OpenAsar, press Accept and click 'Install OpenAsar' again.", "", true),
-		InfoModal("#insufficient-permissions", "Insufficient Permissions", "Enable Full Disk Access for Vencord Installer in System Settings.\n"+fullDiskAccessRetry),
+		InfoModal("#insufficient-permissions", "Insufficient Permissions",
+			fullDiskAccessNotice+"\n\nIf it's not listed, add Vencord Installer with (+) and enable access."),
 		PostActionModal("#openasar-patched", "Successfully Installed OpenAsar", "OpenAsar was successfully installed!", "If Discord is still open, fully close it first. Then start it again and verify OpenAsar installed successfully!"),
 		PostActionModal("#openasar-unpatched", "Successfully Uninstalled OpenAsar", "OpenAsar has been uninstalled!", "If Discord is still open, fully close it first. Then start it again and it should be back to stock!"),
 		InfoModal("#invalid-custom-location", "Invalid Location", "The specified location is not a valid Discord install.\nMake sure you select the base folder.\n\nHint: Discord snap is not supported. Use flatpak or .deb."),
