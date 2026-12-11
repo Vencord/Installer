@@ -88,6 +88,8 @@ func main() {
 	var phoenixOutputFlag = flag.String("phoenix-output", "", "Output path for the patched Phoenix build (default: ~/Applications/Discord Phoenix on macOS)")
 	var phoenixLaunchFlag = flag.Bool("phoenix-launch", false, "Launch the patched Phoenix build after patching (use with --phoenix)")
 	var phoenixNoExperimentsFlag = flag.Bool("phoenix-no-experiments", false, "Skip the optional Experiments unlock when patching Phoenix (use with --phoenix)")
+	var installDevFlag = flag.String("install-dev", "", "Install a local DEVELOPMENT build from this dist dir (or Vencord-Phoenix dev kit) and patch Discord")
+	var uninstallDevFlag = flag.Bool("uninstall-dev", false, "Uninstall a development build (unpatch Discord; local bundle files are kept)")
 	var locationFlag = flag.String("location", "", "The location of the Discord install to modify")
 	var branchFlag = flag.String("branch", "", "The branch of Discord to modify [auto|stable|ptb|canary]")
 	flag.Parse()
@@ -125,6 +127,27 @@ func main() {
 		if err := installPhoenix(*phoenixOutputFlag, *phoenixNoExperimentsFlag, *phoenixLaunchFlag); err != nil {
 			die(err.Error())
 		}
+		exitSuccess()
+	}
+
+	if *installDevFlag != "" {
+		discord, err := promptDiscord("patch", *locationFlag, *branchFlag, false)
+		handlePromptError(err)
+		if err := installDevBuild(discord, *installDevFlag); err != nil {
+			die(err.Error())
+		}
+		handleCliPostPatchRelaunch(discord, interactive || (*locationFlag == "" && *branchFlag == ""))
+		exitSuccess()
+	}
+
+	if *uninstallDevFlag {
+		discord, err := promptDiscord("unpatch", *locationFlag, *branchFlag, false)
+		handlePromptError(err)
+		IsDevInstall = true
+		if err := discord.unpatch(); err != nil {
+			die(err.Error())
+		}
+		handleCliPostPatchRelaunch(discord, interactive || (*locationFlag == "" && *branchFlag == ""))
 		exitSuccess()
 	}
 

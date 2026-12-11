@@ -381,6 +381,26 @@ func handleUnpatch() {
 	}
 }
 
+func handleInstallDev() {
+	choice := getChosenInstall()
+	if choice == nil {
+		return
+	}
+	// Point at the watched/local dist dir. Users can edit this path in
+	// code, or use --install-dev on the CLI for an explicit directory.
+	dir := os.Getenv("VENCORD_DEV_DIST")
+	if dir == "" {
+		dir = path.Join(os.Getenv("HOME"), "vencord", "dist")
+	}
+	if err := installDevBuild(choice, dir); err != nil {
+		choice.ClearPendingRelaunch()
+		handleErr(choice, err, "install the development build on")
+	} else {
+		preparePostPatchRelaunch(choice)
+		g.OpenPopup("#dev-patched")
+	}
+}
+
 func handleOpenAsar() {
 	choice := getChosenInstall()
 	if choice == nil {
@@ -712,7 +732,7 @@ func ErrorModal(id, title, errText, supportLink string) g.Widget {
 func RawInfoModal(id, title, description, extra string, isOpenAsar bool) g.Widget {
 	titleColor := ThemeAccentPurple
 	switch id {
-	case "#patched", "#openasar-patched":
+	case "#patched", "#openasar-patched", "#dev-patched":
 		titleColor = ThemeAccentGreen
 	case "#scuffed-install", "#insufficient-permissions", "#invalid-custom-location":
 		titleColor = ThemeAccentYellow
@@ -795,7 +815,7 @@ func RawInfoModal(id, title, description, extra string, isOpenAsar bool) g.Widge
 
 func PostActionModal(id, title, shortDesc, fallbackDesc string) g.Widget {
 	titleColor := ThemeAccentPurple
-	if id == "#patched" || id == "#openasar-patched" {
+	if id == "#patched" || id == "#openasar-patched" || id == "#dev-patched" {
 		titleColor = ThemeAccentGreen
 	}
 
@@ -1252,7 +1272,7 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 	return g.Custom(func() {
 		availW, _ := g.GetAvailableRegion()
 		spacingX, _ := g.GetItemSpacing()
-		btnW := snap((availW - spacingX*3) / 4)
+		btnW := snap((availW - spacingX*4) / 5)
 		if btnW < scaled(130) {
 			btnW = scaled(130)
 		}
@@ -1277,6 +1297,7 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 			repairTip = installTip
 		}
 
+		devTip := "Install a local DEVELOPMENT build (VENCORD_DEV_DIST or ~/vencord/dist) — never downloads the stable release"
 		openAsarLabel := Ternary(isOpenAsar, "Uninstall OpenAsar", Ternary(currentDiscord != nil, "Install OpenAsar", "(Un-)Install OpenAsar"))
 		openAsarColor := Ternary(isOpenAsar, ThemeAccentRed, ThemeAccentAqua)
 		openAsarTip := Ternary(isOpenAsar, "Restore Discord's original app.asar", "Install OpenAsar for faster startup & performance")
@@ -1295,6 +1316,7 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 					}
 				}),
 				accentButton("Uninstall", ThemeAccentRed, btnW, btnH, actionDisabled, "Remove Vencord from the selected Discord install", handleUnpatch),
+				accentButton("Install Dev Build", ThemeAccentPurple, btnW, btnH, actionDisabled, devTip, handleInstallDev),
 				accentButton(openAsarLabel, openAsarColor, btnW, btnH, actionDisabled, openAsarTip, handleOpenAsar),
 			),
 		).Build()
@@ -1391,6 +1413,7 @@ func renderInstaller() g.Widget {
 		renderFooter(),
 
 		PostActionModal("#patched", "Installed!", "Vencord was successfully installed!", "Vencord was successfully installed!"),
+		PostActionModal("#dev-patched", "Dev Build Installed!", "Your local DEVELOPMENT build was installed!", "Settings -> Vencord should show (Dev). Rebuild with pnpm watch and restart Discord to pick up changes."),
 		PostActionModal("#unpatched", "Uninstalled", "Vencord has been uninstalled!", "Vencord has been uninstalled!"),
 		InfoModal("#scuffed-install", "Hold On!", "You have a broken Discord Install.\n"+
 			"Sometimes Discord decides to install to the wrong location for some reason!\n"+
