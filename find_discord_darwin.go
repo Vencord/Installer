@@ -49,28 +49,13 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 func FindDiscords() []any {
 	macDiscordScanDenied = false
 	var discords []any
-	bases := []string{
+	applications := []string{
 		"/Applications",
 		path.Join(os.Getenv("HOME"), "Applications"),
 	}
 	supportBase := path.Join(os.Getenv("HOME"), "Library", "Application Support")
 
 	for branch, dirname := range macosNames {
-		foundInApps := false
-
-		for _, base := range bases {
-			p := path.Join(base, dirname)
-			if discord := ParseDiscord(p, branch); discord != nil {
-				Log.Debug("Found Discord Install at", p)
-				discords = append(discords, discord)
-				foundInApps = true
-			}
-		}
-
-		if foundInApps {
-			continue
-		}
-
 		branchDir := "discord" + branch
 		if branch == "stable" {
 			branchDir = "discord"
@@ -85,15 +70,28 @@ func FindDiscords() []any {
 			if !os.IsNotExist(err) {
 				Log.Warn("Failed to list Discord installs:", err)
 			}
-			continue
 		}
 
+		foundInSupport := false
 		for _, entry := range entries {
 			if !strings.HasPrefix(entry.Name(), "app-") {
 				continue
 			}
 
 			p := path.Join(dir, entry.Name(), dirname)
+			if discord := ParseDiscord(p, branch); discord != nil {
+				Log.Debug("Found Discord Install at", p)
+				discords = append(discords, discord)
+				foundInSupport = true
+			}
+		}
+
+		if foundInSupport {
+			continue
+		}
+
+		for _, base := range applications {
+			p := path.Join(base, dirname)
 			if discord := ParseDiscord(p, branch); discord != nil {
 				Log.Debug("Found Discord Install at", p)
 				discords = append(discords, discord)
