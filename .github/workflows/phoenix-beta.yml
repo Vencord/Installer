@@ -1,0 +1,57 @@
+name: Phoenix Beta Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [beta/phoenix]
+    paths:
+      - '**/*.go'
+      - go.mod
+      - go.sum
+      - build-phoenix.ps1
+      - .github/workflows/phoenix-beta.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phoenix-beta-release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.repository == 'Swagi-REDACTED/Vencord-Phoenix-Installer'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.27'
+      - uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884 # v2.32.0
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Test installer
+        shell: pwsh
+        run: go test -tags cli ./...
+      - name: Build configured beta installers
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          ./build-phoenix.ps1 -ClientRepository Swagi-REDACTED/Vencord-Phoenix -UpdateRepository $env:GITHUB_REPOSITORY -Channel phoenix-beta -CompilerDirectory (Join-Path $env:MSYS2_LOCATION 'ucrt64/bin')
+          ./build/VencordInstallerCli.exe --release-info
+      - name: Publish testing installers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $revision = (git rev-parse --short HEAD).Trim()
+          gh release view phoenix-beta --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) {
+            gh release create phoenix-beta --repo $env:GITHUB_REPOSITORY --prerelease --target $env:GITHUB_SHA --title "Phoenix Installer beta $revision" --notes "Unofficial Windows beta. Source: https://github.com/$env:GITHUB_REPOSITORY/commit/$env:GITHUB_SHA"
+          }
+          gh release edit phoenix-beta --repo $env:GITHUB_REPOSITORY --prerelease --title "Phoenix Installer beta $revision" --notes "Unofficial Windows beta. Source: https://github.com/$env:GITHUB_REPOSITORY/commit/$env:GITHUB_SHA"
+          gh release upload phoenix-beta --repo $env:GITHUB_REPOSITORY --clobber build/VencordInstaller.exe build/VencordInstallerCli.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Installer release upload failed' }
