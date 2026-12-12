@@ -95,7 +95,11 @@ func main() {
 	var branchFlag = flag.String("branch", "", "The branch of Discord to modify [auto|stable|ptb|canary|phoenix]")
 	flag.Parse()
 	if *releaseInfoFlag {
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"vencordRepository": VencordRepository, "installerRepository": InstallerRepository, "channel": ReleaseChannel, "releaseUrl": ReleaseUrl, "installerReleaseUrl": InstallerReleaseUrl})
+		protocol := 0
+		if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
+			protocol = 1
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"vencordRepository": VencordRepository, "installerRepository": InstallerRepository, "channel": ReleaseChannel, "releaseUrl": ReleaseUrl, "installerReleaseUrl": InstallerReleaseUrl, "phoenixSetupProtocol": protocol})
 		return
 	}
 
