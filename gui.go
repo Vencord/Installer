@@ -37,9 +37,9 @@ import (
 	_ "image/png"
 )
 
-const (
-	VencordRepoUrl   = "https://github.com/Vendicated/Vencord"
-	InstallerRepoUrl = "https://github.com/Vencord/Installer"
+var (
+	VencordRepoUrl   = "https://github.com/" + VencordRepository
+	InstallerRepoUrl = "https://github.com/" + InstallerRepository
 )
 
 var (
@@ -447,6 +447,10 @@ func handleOpenAsarConfirmed(choice *DiscordInstall) {
 }
 
 func handleErr(di *DiscordInstall, err error, action string) {
+	if di.branch == "phoenix" {
+		ShowErrorModal("Failed to "+action+" Phoenix.", err.Error(), VencordRepoUrl+"/releases")
+		return
+	}
 	if errors.Is(err, os.ErrPermission) {
 		switch runtime.GOOS {
 		case "windows":
@@ -935,6 +939,11 @@ func renderHeaderMetadata() g.Widget {
 
 	var buildItems []alignedRowItem
 	switch {
+	case getSelectedDiscord() != nil && getSelectedDiscord().branch == "phoenix":
+		buildItems = append(buildItems, rowAlignedLabel("Phoenix beta", ThemeAccentYellow, metaSemi))
+		if getSelectedDiscord().isPatched {
+			buildItems = append(buildItems, rowAlignedLabel("Installed: "+phoenixInstalledRevision(), ThemeGrey2, metaFont))
+		}
 	case IsDevInstall:
 		buildItems = append(buildItems, rowAlignedLabel("Dev Install", ThemeAccentYellow, metaSemi))
 	case GithubError != nil:
@@ -1266,10 +1275,17 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 		if installDisabled {
 			repairTip = installTip
 		}
+		if phoenix {
+			installTip = "Download and install the latest compatible Vencord build for Phoenix"
+			repairTip = "Download the latest Phoenix beta and repair the installed native files"
+		}
 
 		openAsarLabel := Ternary(isOpenAsar, "Uninstall OpenAsar", Ternary(currentDiscord != nil, "Install OpenAsar", "(Un-)Install OpenAsar"))
 		openAsarColor := Ternary(isOpenAsar, ThemeAccentRed, ThemeAccentAqua)
 		openAsarTip := Ternary(isOpenAsar, "Restore Discord's original app.asar", "Install OpenAsar for faster startup & performance")
+		if phoenix {
+			openAsarTip = "OpenAsar does not apply to the native Phoenix client"
+		}
 
 		fontSemiBold(20).style().To(
 			g.Row(
@@ -1336,6 +1352,14 @@ func renderInstaller() g.Widget {
 
 	currentDiscord := getSelectedDiscord()
 	isOpenAsar := currentDiscord != nil && currentDiscord.IsOpenAsar()
+	noticeTitle := "Official Download Notice"
+	noticeText := "GitHub and vencord.dev are the only official places to get Vencord. Any other site claiming to be us is malicious.\n" +
+		"If you downloaded from any other source, delete / uninstall everything immediately, run a malware scan, and change your Discord password."
+	if VencordRepository != "Vendicated/Vencord" || InstallerRepository != "Vencord/Installer" {
+		noticeTitle = "Community Phoenix Beta"
+		noticeText = "This is an unofficial community build. Only PhoenixSwitcher is currently supported inside Phoenix.\n" +
+			"Builds and updates come from this fork's releases. Official Vencord support does not cover this beta."
+	}
 
 	if CanUpdateSelf() && !showedUpdatePrompt {
 		showedUpdatePrompt = true
@@ -1353,9 +1377,8 @@ func renderInstaller() g.Widget {
 			"OfficialDownloadNoticeCard",
 			ThemeAccentYellow,
 			ThemeBgVisualYellow,
-			"Official Download Notice",
-			"GitHub and vencord.dev are the only official places to get Vencord. Any other site claiming to be us is malicious.\n"+
-				"If you downloaded from any other source, delete / uninstall everything immediately, run a malware scan, and change your Discord password.",
+			noticeTitle,
+			noticeText,
 			nil,
 		),
 

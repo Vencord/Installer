@@ -174,7 +174,18 @@ func killRunningInstance(_ *DiscordInstall, info *RunningDiscord) error {
 	return nil
 }
 
-func launchDetached(_ *DiscordInstall, info *RunningDiscord) error {
+func launchDetached(di *DiscordInstall, info *RunningDiscord) error {
+	if di.branch == "phoenix" {
+		dir, err := phoenixBootstrapDir()
+		if err != nil {
+			return err
+		}
+		if phoenixBootstrapIsInstalled(di.path) {
+			info = &RunningDiscord{exe: path.Join(dir, "phoenix_mod_loader.exe"), args: []string{"--installed"}}
+		} else {
+			info = &RunningDiscord{exe: path.Join(path.Dir(di.path), "Discord.exe")}
+		}
+	}
 	Log.Info("Relaunching", info.exe, "with args", info.args)
 
 	cmd := exec.Command(info.exe, info.args...)

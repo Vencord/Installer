@@ -9,6 +9,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -82,11 +83,17 @@ func main() {
 	var installFlag = flag.Bool("install", false, "Install Vencord")
 	var updateFlag = flag.Bool("repair", false, "Repair Vencord")
 	var uninstallFlag = flag.Bool("uninstall", false, "Uninstall Vencord")
+	var checkUpdatesFlag = flag.Bool("check-updates", false, "Check Phoenix updates and print JSON without changing the installation")
+	var releaseInfoFlag = flag.Bool("release-info", false, "Print the configured release repositories and channel")
 	var installOpenAsarFlag = flag.Bool("install-openasar", false, "Install OpenAsar")
 	var uninstallOpenAsarFlag = flag.Bool("uninstall-openasar", false, "Uninstall OpenAsar")
 	var locationFlag = flag.String("location", "", "The location of the Discord install to modify")
 	var branchFlag = flag.String("branch", "", "The branch of Discord to modify [auto|stable|ptb|canary|phoenix]")
 	flag.Parse()
+	if *releaseInfoFlag {
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"vencordRepository": VencordRepository, "installerRepository": InstallerRepository, "channel": ReleaseChannel, "releaseUrl": ReleaseUrl, "installerReleaseUrl": InstallerReleaseUrl})
+		return
+	}
 
 	if *helpFlag {
 		flag.Usage()
@@ -101,6 +108,30 @@ func main() {
 		)
 		fmt.Println("Copyright (C) 2023 Vendicated and Vencord contributors")
 		fmt.Println("License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.")
+		return
+	}
+	if *checkUpdatesFlag {
+		var target *DiscordInstall
+		if *locationFlag != "" {
+			target = ParseDiscord(*locationFlag, "")
+		} else {
+			for _, item := range FindDiscords() {
+				if di := item.(*DiscordInstall); di.branch == "phoenix" {
+					target = di
+					break
+				}
+			}
+		}
+		if target == nil || target.branch != "phoenix" {
+			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"error": "Install Phoenix through Discord's Switch to Phoenix flow first."})
+			os.Exit(1)
+		}
+		report, err := checkPhoenixUpdateStatus(target)
+		if err != nil {
+			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"error": err.Error()})
+			os.Exit(1)
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(report)
 		return
 	}
 
@@ -249,6 +280,7 @@ func main() {
 		if discord != nil {
 			discord.ClearPendingRelaunch()
 		}
+		Log.Error(errSilent)
 		exitFailure()
 	}
 

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"runtime"
+	"strings"
 	"time"
 	"vencordinstaller/buildinfo"
 )
@@ -38,7 +39,8 @@ func init() {
 			Log.Warn("Failed to check for self updates:", err)
 			SelfUpdateCheckDoneChan <- false
 		} else {
-			IsSelfOutdated = res.TagName != buildinfo.InstallerTag
+			revision := res.Name[strings.LastIndex(res.Name, " ")+1:]
+			IsSelfOutdated = res.TagName != buildinfo.InstallerTag || (ReleaseChannel != "" && revision != buildinfo.InstallerGitHash)
 			Log.Debug("Is self outdated?", IsSelfOutdated)
 			SelfUpdateCheckDoneChan <- true
 		}
@@ -46,7 +48,10 @@ func init() {
 }
 
 func GetInstallerDownloadLink() string {
-	const BaseUrl = "https://github.com/Vencord/Installer/releases/latest/download/"
+	BaseUrl := "https://github.com/" + InstallerRepository + "/releases/latest/download/"
+	if ReleaseChannel != "" {
+		BaseUrl = "https://github.com/" + InstallerRepository + "/releases/download/" + ReleaseChannel + "/"
+	}
 	switch runtime.GOOS {
 	case "windows":
 		filename := Ternary(buildinfo.UiType == buildinfo.UiTypeCli, "VencordInstallerCli.exe", "VencordInstaller.exe")
@@ -85,11 +90,15 @@ func UpdateSelf() error {
 
 	ownExeDir := path.Dir(ownExePath)
 
-	res, err := http.Get(url)
+	client := &http.Client{Timeout: 45 * time.Second}
+	res, err := client.Get(url)
 	if err != nil {
 		return err
 	}
 	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("installer update returned %s", res.Status)
+	}
 
 	tmp, err := os.CreateTemp(ownExeDir, "VencordInstallerUpdate")
 	if err != nil {

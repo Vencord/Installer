@@ -4,9 +4,11 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"golang.org/x/sys/windows"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"vencordinstaller/buildinfo"
 )
 
 //go:embed phoenix_entrypoints.ps1
@@ -32,29 +34,113 @@ func phoenixLaunchEntries(mode, root, dir string) error {
 	Log.Info(string(output))
 	return nil
 }
-func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixBuild) error {
+func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixBuild) (retErr error) {
 	dir, err := phoenixBootstrapDir()
 	if err != nil {
 		return err
 	}
-	if err = os.MkdirAll(dir, 0755); err != nil {
+	parent := filepath.Dir(dir)
+	if err = os.MkdirAll(parent, 0755); err != nil {
+		return err
+	}
+	lockName, _ := windows.UTF16PtrFromString(filepath.Join(parent, ".install.lock"))
+	lock, err := windows.CreateFile(lockName, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	if err != nil {
+		return fmt.Errorf("another Phoenix installation may be in progress: %w", err)
+	}
+	defer windows.CloseHandle(lock)
+	stage, err := os.MkdirTemp(parent, ".bootstrap-stage-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	hadPrevious := false
+	if info, err := os.Lstat(dir); err == nil {
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing a redirected Phoenix bootstrap directory")
+		}
+		hadPrevious = true
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			if err := copyPhoenixFile(filepath.Join(dir, entry.Name()), filepath.Join(stage, entry.Name())); err != nil {
+				return err
+			}
+		}
+	} else if !os.IsNotExist(err) {
 		return err
 	}
 	for _, name := range []string{"phoenix_mod_loader.exe", "phoenix_mod_host.dll", "phoenix_switcher_test.dll", "plugin.json", "SUNBIRD-LICENSE.txt"} {
-		if err = copyPhoenixFile(filepath.Join(bundle, name), filepath.Join(dir, name)); err != nil {
+		if err = copyPhoenixFile(filepath.Join(bundle, name), filepath.Join(stage, name)); err != nil {
 			return err
 		}
 	}
-	config := map[string]any{"discordRoot": filepath.Dir(di.path), "version": build.Version, "exeSha256": build.ExeSHA256, "files": build.Files}
+	helper := filepath.Join(bundle, "VencordInstallerCli.exe")
+	if build.Files["VencordInstallerCli.exe"] == "" {
+		if buildinfo.UiType != buildinfo.UiTypeCli {
+			return fmt.Errorf("the Phoenix bundle needs its companion CLI updater")
+		}
+		helper, err = os.Executable()
+		if err != nil {
+			return err
+		}
+	}
+	helperHash, err := phoenixHash(helper)
+	if err != nil {
+		return err
+	}
+	helperDir := filepath.Join(parent, "installers", helperHash)
+	if err := os.MkdirAll(helperDir, 0755); err != nil {
+		return err
+	}
+	helperPath := filepath.Join(helperDir, "VencordInstallerCli.exe")
+	if existing, _ := phoenixHash(helperPath); existing != helperHash {
+		if err := copyPhoenixFile(helper, helperPath); err != nil {
+			return err
+		}
+	}
+	config := map[string]any{"discordRoot": filepath.Dir(di.path), "version": build.Version, "exeSha256": build.ExeSHA256, "files": build.Files, "revision": build.Revision, "installerPath": helperPath}
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err = os.WriteFile(filepath.Join(dir, "launch.json"), data, 0644); err != nil {
+	if err = os.WriteFile(filepath.Join(stage, "launch.json"), data, 0644); err != nil {
+		return err
+	}
+	if err := copyPhoenixFile(filepath.Join(bundle, "build.json"), filepath.Join(stage, "build.json")); err != nil {
+		return err
+	}
+	defer func() {
+		if retErr != nil && hadPrevious && di.relaunchInfo != nil && phoenixBootstrapIsInstalled(di.path) {
+			if _, err := di.RelaunchKilled(); err != nil {
+				Log.Warn("Failed to restart the previous Phoenix installation:", err)
+			}
+		}
+	}()
+	PreparePatch(di)
+	previous := stage + ".previous"
+	if hadPrevious {
+		if err := os.Rename(dir, previous); err != nil {
+			return fmt.Errorf("close Phoenix before replacing its native files: %w", err)
+		}
+	}
+	if err := os.Rename(stage, dir); err != nil {
+		if hadPrevious {
+			_ = os.Rename(previous, dir)
+		}
 		return err
 	}
 	if err = phoenixLaunchEntries("install", filepath.Dir(di.path), dir); err != nil {
+		_ = os.Rename(dir, stage)
+		if hadPrevious {
+			_ = os.Rename(previous, dir)
+		}
 		return err
+	}
+	if hadPrevious {
+		_ = os.RemoveAll(previous)
 	}
 	return nil
 }
@@ -79,7 +165,11 @@ func phoenixBootstrapIsInstalled(versionDir string) bool {
 }
 
 func (di *DiscordInstall) patchPhoenixBootstrap() error {
-	bundle := filepath.Join(FilesDir, "phoenix")
+	bundle, cleanup, err := preparePhoenixBundle(di)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
 	build, err := readPhoenixBuild(filepath.Join(bundle, "build.json"))
 	if err != nil {
 		return err
@@ -97,6 +187,12 @@ func (di *DiscordInstall) patchPhoenixBootstrap() error {
 		}
 		actual, err := phoenixHash(filepath.Join(bundle, name))
 		if err != nil || actual != build.Files[name] {
+			return fmt.Errorf("bundle checksum mismatch: %s", name)
+		}
+	}
+	for name, expected := range build.Files {
+		actual, err := phoenixHash(filepath.Join(bundle, name))
+		if err != nil || actual != expected {
 			return fmt.Errorf("bundle checksum mismatch: %s", name)
 		}
 	}
@@ -131,10 +227,11 @@ func (di *DiscordInstall) unpatchPhoenixBootstrap() error {
 		return err
 	}
 	if ExistsFile(filepath.Join(dir, "launch.json")) {
+		PreparePatch(di)
 		if err := phoenixLaunchEntries("uninstall", filepath.Dir(di.path), dir); err != nil {
 			return err
 		}
-		for _, name := range []string{"phoenix_mod_loader.exe", "phoenix_mod_host.dll", "phoenix_switcher_test.dll", "plugin.json", "SUNBIRD-LICENSE.txt", "launch.json", "entrypoints.json", "entrypoints.ps1", "bootstrap.log"} {
+		for _, name := range []string{"phoenix_mod_loader.exe", "phoenix_mod_host.dll", "phoenix_switcher_test.dll", "plugin.json", "SUNBIRD-LICENSE.txt", "build.json", "launch.json", "entrypoints.json", "entrypoints.ps1", "bootstrap.log"} {
 			if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
 				return err
 			}

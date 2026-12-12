@@ -13,8 +13,10 @@ func phoenixFixture(t *testing.T) (*DiscordInstall, string) {
 	root := t.TempDir()
 	t.Setenv("APPDATA", filepath.Join(root, "config"))
 	old := FilesDir
+	oldDev := IsDevInstall
+	IsDevInstall = true
 	FilesDir = filepath.Join(root, "dist")
-	t.Cleanup(func() { FilesDir = old })
+	t.Cleanup(func() { FilesDir = old; IsDevInstall = oldDev })
 	bundle := filepath.Join(FilesDir, "phoenix")
 	if err := os.MkdirAll(bundle, 0755); err != nil {
 		t.Fatal(err)
@@ -30,7 +32,7 @@ func phoenixFixture(t *testing.T) (*DiscordInstall, string) {
 	}
 	write(filepath.Join(dir, "Discord.exe"), []byte("official-test-executable"))
 	write(filepath.Join(dir, "discord-packaging.json"), []byte(`{"platform":"win","runtime_executable":"Discord.exe"}`))
-	build := phoenixBuild{SchemaVersion: 1, Version: "2.0.101321", Files: map[string]string{}}
+	build := phoenixBuild{SchemaVersion: 1, Version: "2.0.101321", Revision: "fixture-1", Files: map[string]string{}}
 	build.ExeSHA256, _ = phoenixHash(filepath.Join(dir, "Discord.exe"))
 	for _, name := range phoenixFiles {
 		write(filepath.Join(bundle, name), []byte("fixture-"+name))
@@ -39,6 +41,8 @@ func phoenixFixture(t *testing.T) (*DiscordInstall, string) {
 	write(filepath.Join(bundle, "SUNBIRD-LICENSE.txt"), []byte("EUPL-1.2"))
 	write(filepath.Join(bundle, "phoenix_mod_loader.exe"), []byte("fixture-bootstrap"))
 	build.Files["phoenix_mod_loader.exe"], _ = phoenixHash(filepath.Join(bundle, "phoenix_mod_loader.exe"))
+	write(filepath.Join(bundle, "VencordInstallerCli.exe"), []byte("fixture-updater-helper"))
+	build.Files["VencordInstallerCli.exe"], _ = phoenixHash(filepath.Join(bundle, "VencordInstallerCli.exe"))
 	data, _ := json.Marshal(build)
 	write(filepath.Join(bundle, "build.json"), data)
 	return ParsePhoenix(filepath.Dir(dir)), bundle
@@ -122,11 +126,17 @@ func TestPhoenixRefusesTamperedBundle(t *testing.T) {
 	}
 }
 func TestPhoenixRepairRefusesLockedBootstrap(t *testing.T) {
-	di, _ := phoenixFixture(t)
+	di, bundle := phoenixFixture(t)
 	if err := di.patch(); err != nil {
 		t.Fatal(err)
 	}
 	dir, _ := phoenixBootstrapDir()
+	previousLoader, _ := os.ReadFile(filepath.Join(dir, "phoenix_mod_loader.exe"))
+	build, _ := readPhoenixBuild(filepath.Join(bundle, "build.json"))
+	_ = os.WriteFile(filepath.Join(bundle, "phoenix_mod_loader.exe"), []byte("new-bootstrap-must-not-replace-old-on-failure"), 0644)
+	build.Files["phoenix_mod_loader.exe"], _ = phoenixHash(filepath.Join(bundle, "phoenix_mod_loader.exe"))
+	metadata, _ := json.Marshal(build)
+	_ = os.WriteFile(filepath.Join(bundle, "build.json"), metadata, 0644)
 	proxy := filepath.Join(dir, "phoenix_mod_host.dll")
 	name, _ := windows.UTF16PtrFromString(proxy)
 	handle, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
@@ -140,9 +150,28 @@ func TestPhoenixRepairRefusesLockedBootstrap(t *testing.T) {
 	if _, err := os.ReadFile(filepath.Join(dir, "launch.json")); err != nil {
 		t.Fatal("previous install was not restored:", err)
 	}
+	currentLoader, _ := os.ReadFile(filepath.Join(dir, "phoenix_mod_loader.exe"))
+	if string(currentLoader) != string(previousLoader) {
+		t.Fatal("failed repair left a mixed old/new native bundle")
+	}
 }
 func TestPhoenixVersionOrdering(t *testing.T) {
 	if !phoenixVersionLess("phoenix-2.0.99", "phoenix-2.0.100") {
 		t.Fatal("numeric version ordering failed")
+	}
+}
+
+func TestPhoenixDiscoveryPrefersTheActiveClientOverCachedVersions(t *testing.T) {
+	di, _ := phoenixFixture(t)
+	root := filepath.Dir(di.path)
+	newer := filepath.Join(root, "phoenix-2.0.999999")
+	_ = os.MkdirAll(newer, 0755)
+	_ = os.WriteFile(filepath.Join(newer, "Discord.exe"), []byte("cached-client"), 0644)
+	_ = os.WriteFile(filepath.Join(newer, "discord-packaging.json"), []byte(`{"platform":"win","runtime_executable":"Discord.exe"}`), 0644)
+	_ = os.MkdirAll(filepath.Join(root, "install-state"), 0755)
+	_ = os.WriteFile(filepath.Join(root, "install-state/phoenix.toml"), []byte("next = \"2.0.101321\"\n"), 0644)
+	actual := ParsePhoenix(root)
+	if actual == nil || actual.path != di.path {
+		t.Fatal("cached version was selected instead of the active client")
 	}
 }

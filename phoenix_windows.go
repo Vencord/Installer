@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ type phoenixBuild struct {
 	Version       string            `json:"version"`
 	ExeSHA256     string            `json:"exeSha256"`
 	Files         map[string]string `json:"files"`
+	Revision      string            `json:"revision,omitempty"`
 }
 
 var phoenixFiles = []string{"winmm.dll", "phoenix_mod_host.dll", "phoenix_switcher_test.dll", "plugin.json"}
@@ -41,16 +43,29 @@ func readPhoenixBuild(file string) (*phoenixBuild, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parsePhoenixBuild(data)
+}
+
+func parsePhoenixBuild(data []byte) (*phoenixBuild, error) {
 	var build phoenixBuild
-	if err = json.Unmarshal(data, &build); err != nil {
+	if err := json.Unmarshal(data, &build); err != nil {
 		return nil, err
 	}
-	if build.SchemaVersion != 1 || len(build.ExeSHA256) != 64 {
+	exeHash, hashErr := hex.DecodeString(build.ExeSHA256)
+	if build.SchemaVersion != 1 || hashErr != nil || len(exeHash) != 32 || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(build.Version) {
 		return nil, errors.New("invalid Phoenix build manifest")
 	}
-	for _, name := range phoenixFiles {
+	for _, name := range append(append([]string{}, phoenixFiles...), "phoenix_mod_loader.exe") {
 		sum, err := hex.DecodeString(build.Files[name])
 		if err != nil || len(sum) != 32 {
+			return nil, fmt.Errorf("invalid checksum: %s", name)
+		}
+	}
+	for name, value := range build.Files {
+		if filepath.Base(name) != name || name == "." || name == ".." || strings.ContainsAny(name, `/\:`) {
+			return nil, fmt.Errorf("invalid bundle filename: %s", name)
+		}
+		if sum, err := hex.DecodeString(value); err != nil || len(sum) != 32 {
 			return nil, fmt.Errorf("invalid checksum: %s", name)
 		}
 	}
@@ -71,6 +86,21 @@ func ParsePhoenix(root string) *DiscordInstall {
 	sort.Slice(candidates, func(i, j int) bool {
 		return phoenixVersionLess(filepath.Base(candidates[j]), filepath.Base(candidates[i]))
 	})
+	state, _ := os.ReadFile(filepath.Join(root, "install-state", "phoenix.toml"))
+	for _, line := range strings.Split(string(state), "\n") {
+		key, value, found := strings.Cut(line, "=")
+		if !found || strings.TrimSpace(key) != "next" {
+			continue
+		}
+		active := "phoenix-" + strings.Trim(strings.TrimSpace(value), `"`)
+		for i, candidate := range candidates {
+			if filepath.Base(candidate) == active {
+				candidates[0], candidates[i] = candidates[i], candidates[0]
+				break
+			}
+		}
+		break
+	}
 	for _, dir := range candidates {
 		if !ExistsFile(filepath.Join(dir, "Discord.exe")) {
 			continue

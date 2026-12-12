@@ -7,13 +7,36 @@
 package main
 
 import (
+	"net/url"
 	"vencordinstaller/buildinfo"
 )
 
-const ReleaseUrl = "https://api.github.com/repos/Vendicated/Vencord/releases/latest"
-const ReleaseUrlFallback = "https://vencord.dev/releases/vencord"
-const InstallerReleaseUrl = "https://api.github.com/repos/Vencord/Installer/releases/latest"
-const InstallerReleaseUrlFallback = "https://vencord.dev/releases/installer"
+// Release builders can select a fork/channel using -ldflags -X without changing upstream defaults.
+var VencordRepository = "Vendicated/Vencord"
+var InstallerRepository = "Vencord/Installer"
+var ReleaseChannel = ""
+
+func releaseAPI(repository string) string {
+	base := "https://api.github.com/repos/" + repository + "/releases/"
+	if ReleaseChannel == "" {
+		return base + "latest"
+	}
+	return base + "tags/" + url.PathEscape(ReleaseChannel)
+}
+
+func releaseFallback(repository, official, fallback string) string {
+	if repository == official && ReleaseChannel == "" {
+		return fallback
+	}
+	return releaseAPI(repository)
+}
+
+var ReleaseUrl = releaseAPI(VencordRepository)
+var ReleaseUrlFallback = releaseFallback(VencordRepository, "Vendicated/Vencord", "https://vencord.dev/releases/vencord")
+var InstallerReleaseUrl = releaseAPI(InstallerRepository)
+var InstallerReleaseUrlFallback = releaseFallback(InstallerRepository, "Vencord/Installer", "https://vencord.dev/releases/installer")
+
+var PhoenixReleaseUrl = ReleaseUrl
 
 var UserAgent = "VencordInstaller/" + buildinfo.InstallerGitHash + " (https://github.com/Vencord/Installer)"
 

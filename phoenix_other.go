@@ -10,3 +10,9 @@ func (di *DiscordInstall) patchPhoenixBootstrap() error {
 func (di *DiscordInstall) unpatchPhoenixBootstrap() error {
 	return errors.New("Phoenix V1 currently supports Windows x64 only")
 }
+
+func checkPhoenixUpdateStatus(_ *DiscordInstall) (any, error) {
+	return nil, errors.New("Phoenix currently supports Windows x64 only")
+}
+
+func phoenixInstalledRevision() string { return "Not installed" }

@@ -43,7 +43,16 @@ foreach ($folder in $roots) {
         $link.WindowStyle=7;$link.Save()
     }
 }
-$named=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Discord Phoenix (Vencord).lnk'
+$oldNamed=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Discord Phoenix (Vencord).lnk'
+$oldOwned=$state.Shortcuts | Where-Object { $_.Path -eq $oldNamed -and $_.Created } | Select-Object -First 1
+if ($oldOwned -and (Test-Path -LiteralPath $oldNamed)) {
+    $oldLink=$shell.CreateShortcut($oldNamed)
+    if ($oldLink.TargetPath.Equals($Launcher,[StringComparison]::OrdinalIgnoreCase)) {
+        Remove-Item -LiteralPath $oldNamed
+        $state.Shortcuts=@($state.Shortcuts | Where-Object Path -ne $oldNamed)
+    }
+}
+$named=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Phoenix (Vencord).lnk'
 if (-not (Test-Path -LiteralPath $named)) {
     New-Item -ItemType Directory -Force -Path (Split-Path $named) | Out-Null
     $state.Shortcuts=@($state.Shortcuts)+@([pscustomobject]@{Path=$named;Created=$true})
