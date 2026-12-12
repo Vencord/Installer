@@ -39,6 +39,10 @@ func phoenixFixture(t *testing.T) (*DiscordInstall, string) {
 		build.Files[name], _ = phoenixHash(filepath.Join(bundle, name))
 	}
 	write(filepath.Join(bundle, "SUNBIRD-LICENSE.txt"), []byte("EUPL-1.2"))
+	for _, name := range []string{"THIRD-PARTY-NOTICES.txt", "LICENSE.txt"} {
+		write(filepath.Join(bundle, name), []byte("fixture-"+name))
+		build.Files[name], _ = phoenixHash(filepath.Join(bundle, name))
+	}
 	write(filepath.Join(bundle, "phoenix_mod_loader.exe"), []byte("fixture-bootstrap"))
 	build.Files["phoenix_mod_loader.exe"], _ = phoenixHash(filepath.Join(bundle, "phoenix_mod_loader.exe"))
 	write(filepath.Join(bundle, "VencordInstallerCli.exe"), []byte("fixture-updater-helper"))
@@ -63,6 +67,9 @@ func TestPhoenixInstallRepairUninstall(t *testing.T) {
 		t.Fatal("repair:", err)
 	}
 	bootstrap, _ := phoenixBootstrapDir()
+	if !ExistsFile(filepath.Join(bootstrap, "THIRD-PARTY-NOTICES.txt")) || !ExistsFile(filepath.Join(bootstrap, "LICENSE.txt")) {
+		t.Fatal("distribution license notices missing")
+	}
 	if err := os.WriteFile(filepath.Join(bootstrap, "bootstrap.log"), []byte("startup"), 0644); err != nil {
 		t.Fatal(err)
 	}

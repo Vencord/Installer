@@ -77,6 +77,13 @@ func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixB
 			return err
 		}
 	}
+	for _, name := range []string{"THIRD-PARTY-NOTICES.txt", "LICENSE.txt"} {
+		if build.Files[name] != "" {
+			if err = copyPhoenixFile(filepath.Join(bundle, name), filepath.Join(stage, name)); err != nil {
+				return err
+			}
+		}
+	}
 	helper := filepath.Join(bundle, "VencordInstallerCli.exe")
 	if build.Files["VencordInstallerCli.exe"] == "" {
 		if buildinfo.UiType != buildinfo.UiTypeCli {
@@ -231,7 +238,7 @@ func (di *DiscordInstall) unpatchPhoenixBootstrap() error {
 		if err := phoenixLaunchEntries("uninstall", filepath.Dir(di.path), dir); err != nil {
 			return err
 		}
-		for _, name := range []string{"phoenix_mod_loader.exe", "phoenix_mod_host.dll", "phoenix_switcher_test.dll", "plugin.json", "SUNBIRD-LICENSE.txt", "build.json", "launch.json", "entrypoints.json", "entrypoints.ps1", "bootstrap.log"} {
+		for _, name := range []string{"phoenix_mod_loader.exe", "phoenix_mod_host.dll", "phoenix_switcher_test.dll", "plugin.json", "SUNBIRD-LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "LICENSE.txt", "build.json", "launch.json", "entrypoints.json", "entrypoints.ps1", "bootstrap.log"} {
 			if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
 				return err
 			}
