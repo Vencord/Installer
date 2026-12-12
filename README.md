@@ -1,3 +1,7 @@
+> **Unofficial Phoenix beta installer fork.** This is the companion to [Vencord-Phoenix](https://github.com/Swagi-REDACTED/Vencord-Phoenix).
+> Follow the [tester setup guide](https://github.com/Swagi-REDACTED/Vencord-Phoenix/blob/beta/phoenix/BETA.md) before building or installing.
+> Phoenix must already be installed; only PhoenixSwitcher is supported natively.
+
 # Vencord Installer
 
 The Vencord Installer allows you to install [Vencord, the cutest Discord Desktop client mod](https://vencord.dev)
