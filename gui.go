@@ -1247,6 +1247,10 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 		noSelection := !hasValidSelection()
 		waitingGithub := !IsDevInstall && !githubDone.Load()
 		installDisabled := GithubError != nil || waitingGithub || noSelection
+		phoenix := currentDiscord != nil && currentDiscord.branch == "phoenix"
+		if phoenix {
+			installDisabled = noSelection
+		}
 		actionDisabled := noSelection
 
 		installTip := "Patch the selected Discord install with Vencord"
@@ -1271,7 +1275,7 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 			g.Row(
 				accentButton("Install", ThemeAccentGreen, btnW, btnH, installDisabled, installTip, handlePatch),
 				accentButton("Reinstall / Repair", ThemeAccentBlue, btnW, btnH, installDisabled, repairTip, func() {
-					if IsDevInstall {
+					if IsDevInstall || phoenix {
 						handlePatch()
 					} else {
 						err := InstallLatestBuilds()
@@ -1281,7 +1285,7 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 					}
 				}),
 				accentButton("Uninstall", ThemeAccentRed, btnW, btnH, actionDisabled, "Remove Vencord from the selected Discord install", handleUnpatch),
-				accentButton(openAsarLabel, openAsarColor, btnW, btnH, actionDisabled, openAsarTip, handleOpenAsar),
+				accentButton(openAsarLabel, openAsarColor, btnW, btnH, actionDisabled || phoenix, openAsarTip, handleOpenAsar),
 			),
 		).Build()
 	})

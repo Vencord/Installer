@@ -82,6 +82,8 @@ func GetBranch(name string) string {
 
 func branchDisplayName(branch string) string {
 	switch branch {
+	case "phoenix":
+		return "Phoenix"
 	case "ptb":
 		return "Discord PTB"
 	case "canary":

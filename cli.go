@@ -58,7 +58,7 @@ func crossIcon() string {
 
 func isValidBranch(branch string) bool {
 	switch branch {
-	case "", "stable", "ptb", "canary", "auto":
+	case "", "stable", "ptb", "canary", "phoenix", "auto":
 		return true
 	default:
 		return false
@@ -85,7 +85,7 @@ func main() {
 	var installOpenAsarFlag = flag.Bool("install-openasar", false, "Install OpenAsar")
 	var uninstallOpenAsarFlag = flag.Bool("uninstall-openasar", false, "Uninstall OpenAsar")
 	var locationFlag = flag.String("location", "", "The location of the Discord install to modify")
-	var branchFlag = flag.String("branch", "", "The branch of Discord to modify [auto|stable|ptb|canary]")
+	var branchFlag = flag.String("branch", "", "The branch of Discord to modify [auto|stable|ptb|canary|phoenix]")
 	flag.Parse()
 
 	if *helpFlag {
@@ -122,10 +122,10 @@ func main() {
 	}
 
 	if !isValidBranch(*branchFlag) {
-		die("The 'branch' flag must be one of the following: [auto|stable|ptb|canary]")
+		die("The 'branch' flag must be one of the following: [auto|stable|ptb|canary|phoenix]")
 	}
 
-	if *installFlag || *updateFlag {
+	if (*installFlag || *updateFlag) && *branchFlag != "phoenix" {
 		if !<-GithubDoneChan {
 			die("Not " + Ternary(*installFlag, "installing", "updating") + " as fetching release data failed. If this issue persists, see https://vencord.dev/support")
 		}
@@ -208,8 +208,10 @@ func main() {
 			discord, err = promptDiscord("repair", *locationFlag, *branchFlag, false)
 			handlePromptError(err)
 		}
-		Log.Info("Downloading latest Vencord files...")
-		err = installLatestBuilds()
+		Log.Info("Repairing Vencord files...")
+		if discord.branch != "phoenix" {
+			err = installLatestBuilds()
+		}
 		if err == nil {
 			Log.Info("Done!")
 			errSilent = discord.patch()
