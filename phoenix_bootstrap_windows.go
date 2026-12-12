@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"vencordinstaller/buildinfo"
 )
 
@@ -168,7 +169,7 @@ func phoenixBootstrapIsInstalled(versionDir string) bool {
 	if json.Unmarshal(data, &config) != nil {
 		return false
 	}
-	return filepath.Clean(config.Root) == filepath.Clean(filepath.Dir(versionDir)) && "phoenix-"+config.Version == filepath.Base(versionDir) && ExistsFile(filepath.Join(dir, "phoenix_mod_loader.exe"))
+	return strings.EqualFold(resolvePath(config.Root), resolvePath(filepath.Dir(versionDir))) && "phoenix-"+config.Version == filepath.Base(versionDir) && ExistsFile(filepath.Join(dir, "phoenix_mod_loader.exe"))
 }
 
 func (di *DiscordInstall) patchPhoenixBootstrap() error {

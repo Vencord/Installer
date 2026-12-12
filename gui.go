@@ -208,6 +208,7 @@ func handleWheelZoom() {
 func main() {
 	const width, height = 1200, 800
 	win = g.NewMasterWindow("Vencord Installer", width, height, 0)
+	win.SetCloseCallback(closePhoenixSetupWindow)
 	wayland := C.glfwGetPlatform() == C.GLFW_PLATFORM_WAYLAND
 	// GLFW 3.3 scaled the initial window on platforms with pixel-based window coordinates.
 	if runtime.GOOS == "windows" || (runtime.GOOS == "linux" && !wayland) {
@@ -250,6 +251,9 @@ func main() {
 }
 
 func retryGithubFetch() {
+	if phoenixSetupBusy.Load() {
+		return
+	}
 	if !githubDone.CompareAndSwap(true, false) {
 		return
 	}
@@ -266,6 +270,9 @@ func retryGithubFetch() {
 }
 
 func refreshDiscords() {
+	if phoenixSetupBusy.Load() {
+		return
+	}
 	prev := getSelectedDiscord()
 	wasCustom := showCustomLocation && radioIdx == customChoiceIdx
 
@@ -368,6 +375,9 @@ func InstallLatestBuilds() (err error) {
 }
 
 func handlePatch() {
+	if phoenixSetupBusy.Load() {
+		return
+	}
 	choice := getChosenInstall()
 	if choice != nil {
 		choice.Patch()
@@ -375,6 +385,9 @@ func handlePatch() {
 }
 
 func handleUnpatch() {
+	if phoenixSetupBusy.Load() {
+		return
+	}
 	choice := getChosenInstall()
 	if choice != nil {
 		choice.Unpatch()
@@ -382,6 +395,9 @@ func handleUnpatch() {
 }
 
 func handleOpenAsar() {
+	if phoenixSetupBusy.Load() {
+		return
+	}
 	choice := getChosenInstall()
 	if choice == nil {
 		return
@@ -1073,7 +1089,7 @@ func renderInstallListSection(candidates []any, maxListHeight float32) g.Widget 
 			targetX := snap(startX + availW - refreshW)
 			imgui.SetCursorPos(imgui.Vec2{X: targetX, Y: snap(startY + (rowH-refreshH)/2)})
 			fontSemiBold(18).style().To(
-				secondaryButton("Refresh", refreshW, refreshH, false, "Re-scan for Discord installations", refreshDiscords),
+				secondaryButton("Refresh", refreshW, refreshH, phoenixSetupBusy.Load(), "Re-scan for Discord installations", refreshDiscords),
 			).Build()
 
 			imgui.SetCursorPos(imgui.Vec2{X: startX, Y: snap(startY + rowH)})
@@ -1260,7 +1276,8 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 		if phoenix {
 			installDisabled = noSelection
 		}
-		actionDisabled := noSelection
+		installDisabled = installDisabled || phoenixSetupBusy.Load()
+		actionDisabled := noSelection || phoenixSetupBusy.Load()
 
 		installTip := "Patch the selected Discord install with Vencord"
 		if GithubError != nil {
@@ -1383,6 +1400,9 @@ func renderInstaller() g.Widget {
 		),
 
 		g.Dummy(0, scaled(16)),
+
+		renderPhoenixSetup(currentDiscord),
+		g.Dummy(0, scaled(12)),
 
 		// Shrink tightly to fit installs, capping at remaining space above the buttons & footer so they never clip.
 		g.Custom(func() {

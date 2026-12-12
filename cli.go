@@ -9,13 +9,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"runtime"
 	"strings"
+	"time"
 	"vencordinstaller/buildinfo"
 
 	"github.com/fatih/color"
@@ -83,6 +86,7 @@ func main() {
 	var installFlag = flag.Bool("install", false, "Install Vencord")
 	var updateFlag = flag.Bool("repair", false, "Repair Vencord")
 	var uninstallFlag = flag.Bool("uninstall", false, "Uninstall Vencord")
+	var unlockPhoenixFlag = flag.Bool("unlock-phoenix", false, "Set up Phoenix, switch normal Discord launches to it, install Vencord and launch (Windows x64)")
 	var checkUpdatesFlag = flag.Bool("check-updates", false, "Check Phoenix updates and print JSON without changing the installation")
 	var releaseInfoFlag = flag.Bool("release-info", false, "Print the configured release repositories and channel")
 	var installOpenAsarFlag = flag.Bool("install-openasar", false, "Install OpenAsar")
@@ -108,6 +112,21 @@ func main() {
 		)
 		fmt.Println("Copyright (C) 2023 Vendicated and Vencord contributors")
 		fmt.Println("License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.")
+		return
+	}
+	if *unlockPhoenixFlag {
+		IsDevInstall = os.Getenv("VENCORD_DEV_INSTALL") == "1"
+		if *installFlag || *updateFlag || *uninstallFlag || *updateSelfFlag || *checkUpdatesFlag || *installOpenAsarFlag || *uninstallOpenAsarFlag || (*branchFlag != "" && *branchFlag != "phoenix" && *branchFlag != "stable") {
+			die("Use --unlock-phoenix by itself, optionally with --location pointing to Discord Stable.")
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
+		defer cancel()
+		if err := unlockPhoenix(ctx, *locationFlag, func(message string) { Log.Info(message) }); err != nil {
+			die(err.Error())
+		}
+		exitSuccess()
 		return
 	}
 	if *checkUpdatesFlag {

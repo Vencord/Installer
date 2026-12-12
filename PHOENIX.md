@@ -4,7 +4,16 @@ This branch adds install, repair and uninstall support for the paired experiment
 
 The Vencord branch builds `dist/phoenix/build.json` and the native bundle. This installer verifies the supported client version, executable SHA-256 and bundle file hashes, deploys the managed bootstrap under `%APPDATA%\Vencord\phoenix\bootstrap`, and updates owned launch entries. Existing shortcut and Windows startup values are recorded so uninstall can restore them. Canary launch entries are excluded.
 
-Phoenix must already be installed. For a non-Nitro account, first enable PhoenixSwitcher in classic Vencord, restart when prompted, then use **Switch to Phoenix** to download/install Phoenix. Fully exit the newly installed client, even if it displays No Access, and only then apply this native patch. Nitro users with an existing Phoenix installation can start at the native patching step; otherwise they must complete Discord's normal Phoenix installation first.
+The GUI offers **Unlock Phoenix** for automated Windows x64 setup on Discord Stable. It uses the existing Discord root. If Phoenix is missing, it installs a matching classic Vencord build, enables PhoenixSwitcher, opens classic Discord and uses Discord's updater to download/select Phoenix. It then verifies and installs the native patch, selects Phoenix for normal Discord launches, manages the existing shortcuts/startup entries and launches through the native loader. Already installed Phoenix skips the classic stage. Ordinary Install / Repair still expect Phoenix to be installed first.
+
+```powershell
+.\VencordInstallerCli.exe --unlock-phoenix
+.\VencordInstallerCli.exe --unlock-phoenix --location "C:\path\to\Discord"
+```
+
+Setup reports progress and supports cancellation/Ctrl+C. Closing the GUI during setup requests cancellation and waits for cleanup. The plugin accepts only a nonce-bound, expiring request for its own Discord root while the installer process is alive. On failure the installer restores owned launcher selection and plugin preferences where possible; it retains completed official downloads/classic Vencord files for retry. Other settings are preserved.
+
+Manual fallback for a non-Nitro account remains: install classic Vencord, enable PhoenixSwitcher, restart, use **Switch to Phoenix**, wait for Discord to finish the native download, close Discord, then apply the native patch. Nitro users with an installed Phoenix client can patch it directly.
 
 Discord's executable is not modified. Unsupported Phoenix versions use the official launcher without loading the native mod. The native Updater and GUI repair actions share the configured release channel. Reusable source defaults remain official; custom release builds select their own repositories and channel through linker options. Fork-specific release workflows are maintained separately from future upstream changes.
 
@@ -19,6 +28,8 @@ go test -tags cli ./...
 
 Copy the CLI into the paired Vencord checkout as `dist/Installer/VencordInstallerPhoenixCli.exe`. Run `pnpm buildPhoenix --dev` there first, followed by `pnpm injectPhoenix` or `pnpm uninjectPhoenix`.
 
+For automatic setup from source, also run `pnpm build --dev` to generate the matching classic runtime and `phoenix-setup.json`, then use `pnpm unlockPhoenix`. Source builds keep their artifact directory separate from the existing Vencord settings directory during this flow.
+
 The Windows tests cover bundle validation, supported builds, install/repair/uninstall, locked native files, and launch-entry migration/restoration. The Phoenix framework and installer need separate repository reviews before the standard upstream installer can support this plugin format.
 
 ## Release configuration
@@ -26,5 +37,7 @@ The Windows tests cover bundle validation, supported builds, install/repair/unin
 `build-phoenix.ps1` builds both CLI and statically linked GUI executables. Its `ClientRepository`, `UpdateRepository` and `Channel` options set linker variables; leaving them unset preserves official Vencord defaults. `CompilerDirectory` selects the installed MinGW compiler directory. `CliOnly` skips the GUI build.
 
 The native release supplies a `phoenix-build.json` manifest and `phoenix-win-x64.zip`. The archive includes the native runtime, plugin, license notices and the matching CLI updater. The installer checks the client version/executable hash and each native file hash before staging deployment. Existing launch records and native settings survive updates.
+
+Automatic setup additionally requires the release's `phoenix-setup.json` capability marker and matching hashes for patcher, preload, renderer and styles. All classic files are downloaded and checked before Discord is stopped. A release that lacks the setup bridge is rejected before changing the client.
 
 `--check-updates --location <installed-Phoenix-directory>` prints machine-readable compatibility/update status without patching. `--release-info` reports the build's release configuration. A running native client is stopped only after its update download validates, and is relaunched through the managed bootstrap.
