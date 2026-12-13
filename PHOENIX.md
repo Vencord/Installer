@@ -1,10 +1,10 @@
 # Phoenix native beta support
 
-This branch adds install, repair and uninstall support for the paired experimental Vencord Phoenix build. It is an **early Windows x64 beta**, not a port of Vencord's full Electron/web plugin ecosystem. PhoenixSwitcher is the only supported native plugin at this stage. Broader feature compatibility will require individual plugin ports and community testing over time.
+This branch adds install, repair and uninstall support for the paired experimental Vencord Phoenix build. It is an **early Windows x64 beta**, not a port of Vencord's full Electron/web plugin ecosystem. The paired client includes PhoenixSwitcher, initial FakeNitro/MessageLogger/ShowHiddenThings ports, and native core integrations; their remaining differences are documented in its native beta guide. Broader feature compatibility will require individual plugin ports and community testing over time.
 
 The Vencord branch builds `dist/phoenix/build.json` and the native bundle. This installer verifies the supported client version, executable SHA-256 and bundle file hashes, deploys the managed bootstrap under `%APPDATA%\Vencord\phoenix\bootstrap`, and updates owned launch entries. Existing shortcut and Windows startup values are recorded so uninstall can restore them. Canary launch entries are excluded.
 
-The GUI offers **Unlock Phoenix** for automated Windows x64 setup on Discord Stable. It uses the existing Discord root. If Phoenix is missing, it installs a matching classic Vencord build, enables PhoenixSwitcher, opens classic Discord and uses Discord's updater to download/select Phoenix. It then verifies and installs the native patch, selects Phoenix for normal Discord launches, manages the existing shortcuts/startup entries and launches through the native loader. Already installed Phoenix skips the classic stage. Ordinary Install / Repair still expect Phoenix to be installed first.
+The GUI offers **Unlock Phoenix** for automated Windows x64 setup on Discord Stable. It uses the existing Discord root. If Phoenix is missing, it installs a matching classic Vencord build, enables PhoenixSwitcher, opens classic Discord and uses Discord's updater to download/select Phoenix. It then verifies and installs the native patch, selects Phoenix for normal Discord launches, manages the existing shortcuts/startup entries and launches through the native loader. Already installed Phoenix skips the classic stage. The setup card is shown only for a selected Discord Stable or Stable-root Phoenix installation. Native target discovery excludes PTB, Canary and Development roots, including custom paths; the exact client executable is checked before patching. Ordinary Install / Repair still expect Phoenix to be installed first.
 
 ```powershell
 .\VencordInstallerCli.exe --unlock-phoenix
@@ -41,3 +41,9 @@ The native release supplies a `phoenix-build.json` manifest and `phoenix-win-x64
 Automatic setup additionally requires the release's `phoenix-setup.json` capability marker and matching hashes for patcher, preload, renderer and styles. All classic files are downloaded and checked before Discord is stopped. A release that lacks the setup bridge is rejected before changing the client.
 
 `--check-updates --location <installed-Phoenix-directory>` prints machine-readable compatibility/update status without patching. `--release-info` reports the build's release configuration. A running native client is stopped only after its update download validates, and is relaunched through the managed bootstrap.
+
+## Deferred work and maintenance
+
+Custom themes and QuickCSS-style editing remain planned investigation areas. They were deferred because general CSS behavior depends on the rendering engine and pursuing broad visual compatibility would consume substantial time. The priority for this beta was the closest practical installation/settings/plugin workflow, with the remaining gaps documented; omission does not establish impossibility.
+
+We intend to continue compatibility updates as Phoenix evolves, comparing executable changes and validating native hooks before enabling each build. We have not yet tested a sequence of updates to the supported Stable build, so the recurring maintenance cost is not established. Other channels may distribute Phoenix, but this port does not claim verified compatibility with them.

@@ -72,6 +72,13 @@ func parsePhoenixBuild(data []byte) (*phoenixBuild, error) {
 	return &build, nil
 }
 func ParsePhoenix(root string) *DiscordInstall {
+	clientRoot := root
+	if strings.HasPrefix(filepath.Base(clientRoot), "phoenix-") {
+		clientRoot = filepath.Dir(clientRoot)
+	}
+	if GetBranch(clientRoot) != "stable" {
+		return nil
+	}
 	var candidates []string
 	if strings.HasPrefix(filepath.Base(root), "phoenix-") {
 		candidates = append(candidates, root)

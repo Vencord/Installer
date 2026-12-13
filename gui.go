@@ -1374,7 +1374,7 @@ func renderInstaller() g.Widget {
 		"If you downloaded from any other source, delete / uninstall everything immediately, run a malware scan, and change your Discord password."
 	if VencordRepository != "Vendicated/Vencord" || InstallerRepository != "Vencord/Installer" {
 		noticeTitle = "Community Phoenix Beta"
-		noticeText = "This is an unofficial community build. Only PhoenixSwitcher is currently supported inside Phoenix.\n" +
+		noticeText = "This is an unofficial community build with a limited set of native Phoenix plugins.\n" +
 			"Builds and updates come from this fork's releases. Official Vencord support does not cover this beta."
 	}
 

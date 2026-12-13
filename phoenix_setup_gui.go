@@ -90,11 +90,14 @@ func renderPhoenixSetup(di *DiscordInstall) g.Widget {
 					break
 				}
 			}
-			ShowModal("Phoenix is ready", "Normal Discord shortcuts now launch Phoenix with Vencord.", "PhoenixSwitcher is enabled. Other plugins still require individual native ports.")
+			ShowModal("Phoenix is ready", "Normal Discord shortcuts now launch Phoenix with Vencord.", "PhoenixSwitcher is enabled. See the native beta guide for available plugins and remaining compatibility differences.")
 		}
 	default:
 	}
 	root := phoenixSetupRootForInstall(di)
+	if root == "" && !phoenixSetupBusy.Load() {
+		return g.Layout{}
+	}
 	body := "Switch this Discord installation to Phoenix, install Vencord and launch it automatically. Discord may close and reopen."
 	button := secondaryButton("Unlock Phoenix", scaled(170), scaled(36), root == "", "Select Discord Stable or Phoenix. Uses Discord's updater and keeps normal Discord launch entries.", func() { startPhoenixSetup(root) })
 	if phoenixSetupBusy.Load() {

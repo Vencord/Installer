@@ -1,6 +1,6 @@
 > **Unofficial Phoenix beta installer fork.** This is the companion to [Vencord-Phoenix](https://github.com/Swagi-REDACTED/Vencord-Phoenix).
 > Follow the [tester setup guide](https://github.com/Swagi-REDACTED/Vencord-Phoenix/blob/beta/phoenix/BETA.md) before building or installing.
-> Phoenix must already be installed; only PhoenixSwitcher is supported natively.
+> Select a regular Discord Stable installation for automatic Phoenix setup. Native plugin coverage and remaining differences are documented in the tester guide.
 
 # Vencord Installer
 
