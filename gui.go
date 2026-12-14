@@ -1369,7 +1369,6 @@ func renderInstaller() g.Widget {
 
 	currentDiscord := getSelectedDiscord()
 	isOpenAsar := currentDiscord != nil && currentDiscord.IsOpenAsar()
-	noticeTitle, noticeText := downloadNotice()
 
 	if CanUpdateSelf() && !showedUpdatePrompt {
 		showedUpdatePrompt = true
@@ -1387,8 +1386,9 @@ func renderInstaller() g.Widget {
 			"OfficialDownloadNoticeCard",
 			ThemeAccentYellow,
 			ThemeBgVisualYellow,
-			noticeTitle,
-			noticeText,
+			"Official Download Notice",
+			"GitHub and vencord.dev are the only official places to get Vencord. Any other site claiming to be us is malicious.\n"+
+				"If you downloaded from any other source, delete / uninstall everything immediately, run a malware scan, and change your Discord password.",
 			nil,
 		),
 

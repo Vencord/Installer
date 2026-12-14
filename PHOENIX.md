@@ -48,6 +48,6 @@ Custom themes and QuickCSS-style editing remain planned investigation areas. The
 
 We intend to continue compatibility updates as Phoenix evolves, comparing executable changes and validating native hooks before enabling each build. We have not yet tested a sequence of updates to the supported Stable build, so the recurring maintenance cost is not established. Other channels may distribute Phoenix, but this port does not claim verified compatibility with them.
 
-## Build identity
+## Release configuration
 
-Reusable source defaults to `Vendicated/Vencord` and `Vencord/Installer`. Official builds keep the upstream Official Download Notice. Selecting either fork repository at build time shows the Community Phoenix Beta notice; the fork keeps this disclosure. An upstream PR does not set fork release repositories or make the current community release official.
+Reusable source defaults to the official Vencord and Installer repositories. Fork-only community branding and release publishers are excluded from this proposal. Native release assets still require maintainer coordination before an official distribution is available.
