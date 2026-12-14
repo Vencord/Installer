@@ -4,7 +4,7 @@ This branch adds install, repair and uninstall support for the paired experiment
 
 The Vencord branch builds `dist/phoenix/build.json` and the native bundle. This installer validates the native executable with structural compatibility checks and verifies bundle file hashes, deploys the managed bootstrap under `%APPDATA%\Vencord\phoenix\bootstrap`, and updates owned launch entries. Existing shortcut and Windows startup values are recorded so uninstall can restore them. Stable, PTB and Canary use separate channel-owned launch entries and bootstrap directories.
 
-The GUI offers **Unlock Phoenix** for automated Windows x64 setup on Discord Stable, PTB and Canary. It uses the existing Discord root. If Phoenix is missing, it installs a matching classic Vencord build, enables PhoenixSwitcher, opens classic Discord and uses Discord's updater to download/select Phoenix. It then verifies and installs the native patch, selects Phoenix for normal Discord launches, manages the existing shortcuts/startup entries and launches through the native loader. Already installed Phoenix skips the classic stage. The setup card is shown only for a selected Discord Stable or Stable-root Phoenix installation. Native target discovery excludes PTB, Canary and Development roots, including custom paths; the exact client executable is checked before patching. Ordinary Install / Repair still expect Phoenix to be installed first.
+The GUI offers **Unlock Phoenix** for automated Windows x64 setup on Discord Stable, PTB and Canary. It uses the existing Discord root. If Phoenix is missing, it installs a matching classic Vencord build, enables PhoenixSwitcher, opens classic Discord and uses Discord's updater to download/select Phoenix. It then verifies and installs the native patch, selects Phoenix for normal Discord launches, manages the existing shortcuts/startup entries and launches through the native loader. Already installed Phoenix skips the classic stage. The setup card follows the selected Stable, PTB or Canary installation. Native target discovery lists only an installed executable under the matching channel root; Development is outside the verified scope. The selected native executable is structurally checked before patching. Ordinary Install / Repair still expect Phoenix to be installed first.
 
 ```powershell
 .\VencordInstallerCli.exe --unlock-phoenix
@@ -36,7 +36,7 @@ The Windows tests cover bundle validation, supported builds, install/repair/unin
 
 `build-phoenix.ps1` builds both CLI and statically linked GUI executables. Its `ClientRepository`, `UpdateRepository` and `Channel` options set linker variables; leaving them unset preserves official Vencord defaults. `CompilerDirectory` selects the installed MinGW compiler directory. `CliOnly` skips the GUI build.
 
-The native release supplies a `phoenix-build.json` manifest and `phoenix-win-x64.zip`. The archive includes the native runtime, plugin, license notices and the matching CLI updater. The installer checks the client version/executable hash and each native file hash before staging deployment. Existing launch records and native settings survive updates.
+The native release supplies a `phoenix-build.json` manifest and `phoenix-win-x64.zip`. The archive includes the native runtime, plugin, license notices and the matching CLI updater. The installer runs structural compatibility checks on the selected client and verifies each native file hash before staging deployment. Existing launch records and native settings survive updates.
 
 Automatic setup additionally requires the release's `phoenix-setup.json` capability marker and matching hashes for patcher, preload, renderer and styles. All classic files are downloaded and checked before Discord is stopped. A release that lacks the setup bridge is rejected before changing the client.
 
@@ -46,8 +46,16 @@ Automatic setup additionally requires the release's `phoenix-setup.json` capabil
 
 Custom themes and QuickCSS-style editing remain planned investigation areas. They were deferred because general CSS behavior depends on the rendering engine and pursuing broad visual compatibility would consume substantial time. The priority for this beta was the closest practical installation/settings/plugin workflow, with the remaining gaps documented; omission does not establish impossibility.
 
-We intend to continue compatibility updates as Phoenix evolves, comparing executable changes and validating native hooks before enabling each build. We have not yet tested a sequence of updates to the supported Stable build, so the recurring maintenance cost is not established. Other channels may distribute Phoenix, but this port does not claim verified compatibility with them.
+Stable, PTB and Canary have been validated. Successive Canary builds informed the reviewed compatibility variants; maintenance effort for arbitrary future changes is not yet established. The maintenance commitment and feature-testing limits below apply to all three channels.
 
 ## Release configuration
 
 Reusable source defaults to the official Vencord and Installer repositories. Fork-only community branding and release publishers are excluded from this proposal. Native release assets still require maintainer coordination before an official distribution is available.
+
+## Maintenance and issue reporting
+
+I (Blupillcosby) plan to continue maintaining the existing Phoenix functionality with approximately one or two maintenance passes per week, merging upstream changes and working to keep Stable, PTB and Canary supported. Regular Canary updates will be used to catch compatibility changes early. This is an intended maintenance cadence, not a guarantee of an immediate fix for every Discord release.
+
+The goal is continued support for all three channels within the documented feature scope. Minor visual details and expanded features are not all at classic Vencord parity: reproducing Discord's browser DOM, CSS layout and interaction behavior in the native engine would require substantially more time. A compatibility update may validate the native hooks and core workflows without retesting every minor feature of every ported plugin. Structural checks passing must not be read as a complete feature regression test.
+
+Please report Phoenix issues first to [the maintainer's repository](https://github.com/Swagi-REDACTED/Vencord-Phoenix/issues), including the Discord channel, client/build revision and relevant non-sensitive diagnostics. This is the preferred route to reduce the upstream Vencord maintainers' workload. Report upstream too if those maintainers explicitly welcome Phoenix reports or direct you there. I will attempt to investigate unresolved Phoenix errors reported in either repository. Additional ports and broader parity can be community driven.
