@@ -191,9 +191,9 @@ func TestPhoenixDiscoveryEligibility(t *testing.T) {
 		wantPhoenix bool
 	}{
 		{"empty", nil, false, false},
-		{"ptb only", []string{"DiscordPTB"}, true, false},
-		{"canary only", []string{"DiscordCanary"}, true, false},
-		{"testing channels", []string{"DiscordPTB", "DiscordCanary", "DiscordDevelopment"}, true, false},
+		{"ptb only", []string{"DiscordPTB"}, true, true},
+		{"canary only", []string{"DiscordCanary"}, true, true},
+		{"testing channels", []string{"DiscordPTB", "DiscordCanary", "DiscordDevelopment"}, true, true},
 		{"stable classic", []string{"Discord"}, false, false},
 		{"stable native", []string{"Discord"}, true, true},
 		{"mixed channels", []string{"Discord", "DiscordPTB", "DiscordCanary"}, true, true},
@@ -214,13 +214,13 @@ func TestPhoenixDiscoveryEligibility(t *testing.T) {
 			}
 			for _, name := range tc.roots {
 				root := filepath.Join(local, name)
-				write(filepath.Join(root, "Discord.exe"), "fixture-launcher")
+				write(filepath.Join(root, phoenixExecutable(GetBranch(root))), "fixture-launcher")
 				write(filepath.Join(root, "app-1.0.1", "resources", "app.asar"), "fixture-classic")
 				if tc.native {
 					native := filepath.Join(root, "phoenix-2.0.101321")
-					write(filepath.Join(native, "Discord.exe"), "fixture-native")
-					write(filepath.Join(native, "discord-packaging.json"), `{"platform":"win","runtime_executable":"Discord.exe"}`)
-					if name != "Discord" && (ParsePhoenix(root) != nil || ParsePhoenix(native) != nil) {
+					write(filepath.Join(native, phoenixExecutable(GetBranch(root))), "fixture-native")
+					write(filepath.Join(native, "discord-packaging.json"), `{ "platform":"win", "runtime_executable":"`+phoenixExecutable(GetBranch(root))+`", "channel":"`+GetBranch(root)+`"}`)
+					if name == "DiscordDevelopment" && (ParsePhoenix(root) != nil || ParsePhoenix(native) != nil) {
 						t.Fatal("unsupported channel accepted as a custom Phoenix target", name)
 					}
 				}
@@ -228,14 +228,14 @@ func TestPhoenixDiscoveryEligibility(t *testing.T) {
 			found := false
 			for _, item := range FindDiscords() {
 				di := item.(*DiscordInstall)
-				if di.branch == "phoenix" {
+				if isPhoenixBranch(di.branch) {
 					found = true
-					if filepath.Clean(filepath.Dir(di.path)) != filepath.Join(local, "Discord") {
+					if GetBranch(filepath.Dir(di.path)) != phoenixChannel(di.branch) {
 						t.Fatal("Phoenix discovery left the Stable root", di.path)
 					}
 				}
 				eligible := phoenixSetupRootForInstall(di) != ""
-				if eligible != (di.branch == "stable" || di.branch == "phoenix") {
+				if eligible != (di.branch == "stable" || di.branch == "ptb" || di.branch == "canary" || isPhoenixBranch(di.branch)) {
 					t.Fatal("setup eligibility did not match the supported channel", di.branch)
 				}
 			}

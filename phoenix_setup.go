@@ -15,14 +15,14 @@ func phoenixSetupDataDir() string {
 }
 
 func phoenixSetupRootForInstall(di *DiscordInstall) string {
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" || di == nil || (di.branch != "stable" && di.branch != "phoenix") {
+	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" || di == nil || (di.branch != "stable" && di.branch != "ptb" && di.branch != "canary" && !isPhoenixBranch(di.branch)) {
 		return ""
 	}
 	root := di.path
-	if di.branch == "phoenix" {
+	if isPhoenixBranch(di.branch) {
 		root = filepath.Dir(root)
 	}
-	if GetBranch(root) != "stable" {
+	if GetBranch(root) == "development" {
 		return ""
 	}
 	return resolvePath(root)

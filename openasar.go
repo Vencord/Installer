@@ -34,7 +34,7 @@ func FindAsarFile(dir string) (*os.File, error) {
 }
 
 func (di *DiscordInstall) IsOpenAsar() (retBool bool) {
-	if di.branch == "phoenix" {
+	if isPhoenixBranch(di.branch) {
 		return false
 	}
 	if di.isOpenAsar != nil {
@@ -67,7 +67,7 @@ func (di *DiscordInstall) IsOpenAsar() (retBool bool) {
 }
 
 func (di *DiscordInstall) InstallOpenAsar() error {
-	if di.branch == "phoenix" {
+	if isPhoenixBranch(di.branch) {
 		return errors.New("OpenAsar does not support native Phoenix")
 	}
 	PreparePatch(di)

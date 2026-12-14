@@ -101,7 +101,11 @@ func (di *DiscordInstall) findRunningInstance() *RunningDiscord {
 		_ = windows.CloseHandle(snapshot)
 	}()
 
-	resolvedPath := resolvePath(di.path)
+	targetPath := di.path
+	if isPhoenixBranch(di.branch) {
+		targetPath = path.Dir(di.path)
+	}
+	resolvedPath := resolvePath(targetPath)
 	selfPid := uint32(os.Getpid())
 
 	var result RunningDiscord
@@ -121,7 +125,7 @@ func (di *DiscordInstall) findRunningInstance() *RunningDiscord {
 		}
 
 		exePath, pathErr := queryProcessImagePath(handle)
-		if pathErr == nil && (isPathWithinDir(exePath, resolvedPath, true) || isPathWithinDir(exePath, di.path, true)) {
+		if pathErr == nil && (isPathWithinDir(exePath, resolvedPath, true) || isPathWithinDir(exePath, targetPath, true)) {
 			result.pids = append(result.pids, int(pid))
 
 			if result.exe == "" && !isIgnoredHelperBinary(exePath) {
@@ -175,15 +179,15 @@ func killRunningInstance(_ *DiscordInstall, info *RunningDiscord) error {
 }
 
 func launchDetached(di *DiscordInstall, info *RunningDiscord) error {
-	if di.branch == "phoenix" {
-		dir, err := phoenixBootstrapDir()
+	if isPhoenixBranch(di.branch) {
+		dir, err := phoenixBootstrapDir(di.branch)
 		if err != nil {
 			return err
 		}
 		if phoenixBootstrapIsInstalled(di.path) {
 			info = &RunningDiscord{exe: path.Join(dir, "phoenix_mod_loader.exe"), args: []string{"--installed"}}
 		} else {
-			info = &RunningDiscord{exe: path.Join(path.Dir(di.path), "Discord.exe")}
+			info = &RunningDiscord{exe: path.Join(path.Dir(di.path), phoenixExecutable(di.branch))}
 		}
 	}
 	Log.Info("Relaunching", info.exe, "with args", info.args)

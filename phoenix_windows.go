@@ -16,7 +16,13 @@ import (
 	"strings"
 )
 
+type phoenixTarget struct {
+	Channel   string `json:"channel"`
+	Version   string `json:"version"`
+	ExeSHA256 string `json:"exeSha256"`
+}
 type phoenixBuild struct {
+	Targets       []phoenixTarget   `json:"targets,omitempty"`
 	SchemaVersion int               `json:"schemaVersion"`
 	Version       string            `json:"version"`
 	ExeSHA256     string            `json:"exeSha256"`
@@ -55,6 +61,18 @@ func parsePhoenixBuild(data []byte) (*phoenixBuild, error) {
 	if build.SchemaVersion != 1 || hashErr != nil || len(exeHash) != 32 || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(build.Version) {
 		return nil, errors.New("invalid Phoenix build manifest")
 	}
+	seenTargets := make(map[string]bool)
+	for _, target := range build.Targets {
+		key := target.Channel + ":" + target.Version
+		sum, err := hex.DecodeString(target.ExeSHA256)
+		if (target.Channel != "stable" && target.Channel != "ptb" && target.Channel != "canary") || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(target.Version) || err != nil || len(sum) != 32 || seenTargets[key] {
+			return nil, errors.New("invalid or duplicate Phoenix channel target")
+		}
+		seenTargets[key] = true
+	}
+	if len(build.Targets) > 0 && build.Files["phoenix_compatibility.exe"] == "" {
+		return nil, errors.New("multi-channel build requires a compatibility checker")
+	}
 	for _, name := range append(append([]string{}, phoenixFiles...), "phoenix_mod_loader.exe") {
 		sum, err := hex.DecodeString(build.Files[name])
 		if err != nil || len(sum) != 32 {
@@ -76,9 +94,7 @@ func ParsePhoenix(root string) *DiscordInstall {
 	if strings.HasPrefix(filepath.Base(clientRoot), "phoenix-") {
 		clientRoot = filepath.Dir(clientRoot)
 	}
-	if GetBranch(clientRoot) != "stable" {
-		return nil
-	}
+
 	var candidates []string
 	if strings.HasPrefix(filepath.Base(root), "phoenix-") {
 		candidates = append(candidates, root)
@@ -93,7 +109,7 @@ func ParsePhoenix(root string) *DiscordInstall {
 	sort.Slice(candidates, func(i, j int) bool {
 		return phoenixVersionLess(filepath.Base(candidates[j]), filepath.Base(candidates[i]))
 	})
-	state, _ := os.ReadFile(filepath.Join(root, "install-state", "phoenix.toml"))
+	state, _ := os.ReadFile(filepath.Join(clientRoot, "install-state", "phoenix.toml"))
 	for _, line := range strings.Split(string(state), "\n") {
 		key, value, found := strings.Cut(line, "=")
 		if !found || strings.TrimSpace(key) != "next" {
@@ -109,9 +125,6 @@ func ParsePhoenix(root string) *DiscordInstall {
 		break
 	}
 	for _, dir := range candidates {
-		if !ExistsFile(filepath.Join(dir, "Discord.exe")) {
-			continue
-		}
 		data, err := os.ReadFile(filepath.Join(dir, "discord-packaging.json"))
 		if err != nil {
 			continue
@@ -119,12 +132,24 @@ func ParsePhoenix(root string) *DiscordInstall {
 		var packaging struct {
 			RuntimeExecutable string `json:"runtime_executable"`
 			Platform          string `json:"platform"`
+			Channel           string `json:"channel"`
 		}
-		if json.Unmarshal(data, &packaging) != nil || packaging.RuntimeExecutable != "Discord.exe" || packaging.Platform != "win" {
+		if json.Unmarshal(data, &packaging) != nil || packaging.Platform != "win" {
+			continue
+		}
+		channel := packaging.Channel
+		if channel == "" {
+			channel = GetBranch(clientRoot)
+		}
+		if channel != "stable" && channel != "ptb" && channel != "canary" {
+			continue
+		}
+		branch := phoenixBranch(channel)
+		if packaging.RuntimeExecutable != phoenixExecutable(branch) || !ExistsFile(filepath.Join(dir, packaging.RuntimeExecutable)) {
 			continue
 		}
 		_, err = readPhoenixBuild(filepath.Join(dir, ".vencord", "install.json"))
-		return &DiscordInstall{path: dir, resourcesPath: dir, branch: "phoenix", isPatched: phoenixBootstrapIsInstalled(dir) || (err == nil && ExistsFile(filepath.Join(dir, "winmm.dll")))}
+		return &DiscordInstall{path: dir, resourcesPath: dir, branch: branch, isPatched: phoenixBootstrapIsInstalled(dir) || (err == nil && ExistsFile(filepath.Join(dir, "winmm.dll")))}
 	}
 	return nil
 }
@@ -171,7 +196,7 @@ func (di *DiscordInstall) patchPhoenix() (err error) {
 	if err != nil {
 		return fmt.Errorf("build the local Phoenix target first (pnpm buildPhoenix --dev): %w", err)
 	}
-	sum, err := phoenixHash(filepath.Join(di.path, "Discord.exe"))
+	sum, err := phoenixHash(filepath.Join(di.path, phoenixExecutable(di.branch)))
 	if err != nil {
 		return err
 	}
@@ -279,7 +304,7 @@ func (di *DiscordInstall) patchPhoenix() (err error) {
 		return err
 	}
 	di.isPatched = true
-	Log.Info("Installed Vencord for Phoenix. Normal launches now load it for this exact build; restart when ready.")
+	Log.Info("Installed Vencord for Phoenix. Normal launches validate native compatibility before loading it; restart when ready.")
 	return nil
 }
 func (di *DiscordInstall) unpatchPhoenix() error {

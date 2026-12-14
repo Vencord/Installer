@@ -463,7 +463,7 @@ func handleOpenAsarConfirmed(choice *DiscordInstall) {
 }
 
 func handleErr(di *DiscordInstall, err error, action string) {
-	if di.branch == "phoenix" {
+	if isPhoenixBranch(di.branch) {
 		ShowErrorModal("Failed to "+action+" Phoenix.", err.Error(), VencordRepoUrl+"/releases")
 		return
 	}
@@ -955,10 +955,10 @@ func renderHeaderMetadata() g.Widget {
 
 	var buildItems []alignedRowItem
 	switch {
-	case getSelectedDiscord() != nil && getSelectedDiscord().branch == "phoenix":
+	case getSelectedDiscord() != nil && isPhoenixBranch(getSelectedDiscord().branch):
 		buildItems = append(buildItems, rowAlignedLabel("Phoenix beta", ThemeAccentYellow, metaSemi))
 		if getSelectedDiscord().isPatched {
-			buildItems = append(buildItems, rowAlignedLabel("Installed: "+phoenixInstalledRevision(), ThemeGrey2, metaFont))
+			buildItems = append(buildItems, rowAlignedLabel("Installed: "+phoenixInstalledRevision(getSelectedDiscord().branch), ThemeGrey2, metaFont))
 		}
 	case IsDevInstall:
 		buildItems = append(buildItems, rowAlignedLabel("Dev Install", ThemeAccentYellow, metaSemi))
@@ -1272,7 +1272,7 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 		noSelection := !hasValidSelection()
 		waitingGithub := !IsDevInstall && !githubDone.Load()
 		installDisabled := GithubError != nil || waitingGithub || noSelection
-		phoenix := currentDiscord != nil && currentDiscord.branch == "phoenix"
+		phoenix := currentDiscord != nil && isPhoenixBranch(currentDiscord.branch)
 		if phoenix {
 			installDisabled = noSelection
 		}

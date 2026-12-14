@@ -52,7 +52,7 @@ func unlockPhoenix(ctx context.Context, root string, progress func(string)) erro
 	return runPhoenixSetup(ctx, root, progress, phoenixSetupActions{
 		prepareClassic: preparePhoenixClassic,
 		launchClassic: func(root string) error {
-			return startPhoenixSetupProcess(filepath.Join(root, "Discord.exe"))
+			return startPhoenixSetupProcess(filepath.Join(root, phoenixExecutable(GetBranch(root))))
 		},
 		running: func(root string) bool { return (&DiscordInstall{path: root}).findRunningInstance() != nil },
 		stop: func(root string) error {
@@ -68,8 +68,8 @@ func unlockPhoenix(ctx context.Context, root string, progress func(string)) erro
 			return nil
 		},
 		patchNative: func(di *DiscordInstall) error { return di.patch() },
-		launchNative: func(_ string) error {
-			bootstrap, err := phoenixBootstrapDir()
+		launchNative: func(root string) error {
+			bootstrap, err := phoenixBootstrapDir(phoenixBranchAt(root))
 			if err != nil {
 				return err
 			}
@@ -114,13 +114,13 @@ func runPhoenixSetup(ctx context.Context, root string, progress func(string), ac
 		root = filepath.Dir(root)
 	}
 	root = resolvePath(root)
-	if GetBranch(root) != "stable" {
-		return errors.New("automatic Phoenix setup currently supports Discord Stable only")
+	if GetBranch(root) == "development" {
+		return errors.New("automatic Phoenix setup currently supports Discord Stable, PTB and Canary")
 	}
-	if !ExistsFile(filepath.Join(root, "Discord.exe")) {
-		return errors.New("install Discord Stable first, or select its existing installation directory")
+	if !ExistsFile(filepath.Join(root, phoenixExecutable(GetBranch(root)))) {
+		return errors.New("install the selected Discord channel first, or select its existing installation directory")
 	}
-	classic := ParseDiscord(root, "stable")
+	classic := ParseDiscord(root, GetBranch(root))
 	native := ParsePhoenix(root)
 	wasRunning := actions.running != nil && actions.running(root)
 	wasManaged := native != nil && phoenixBootstrapIsInstalled(native.path)
@@ -261,7 +261,7 @@ func runPhoenixSetup(ctx context.Context, root string, progress func(string), ac
 	if err != nil {
 		return err
 	}
-	undoNative, err = enablePhoenixSetupPlugin(filepath.Join(configDir, "Vencord", "phoenix", "native-settings.json"))
+	undoNative, err = enablePhoenixSetupPlugin(filepath.Join(configDir, "Vencord", phoenixBranchAt(root), "native-settings.json"))
 	if err != nil {
 		return err
 	}

@@ -15,4 +15,4 @@ func checkPhoenixUpdateStatus(_ *DiscordInstall) (any, error) {
 	return nil, errors.New("Phoenix currently supports Windows x64 only")
 }
 
-func phoenixInstalledRevision() string { return "Not installed" }
+func phoenixInstalledRevision(branch ...string) string { return "Not installed" }

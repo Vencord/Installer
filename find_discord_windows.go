@@ -28,7 +28,7 @@ func ParseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
 }
 
 func ParseDiscord(p, branch string) *DiscordInstall {
-	if branch == "phoenix" || strings.HasPrefix(path.Base(p), "phoenix-") {
+	if isPhoenixBranch(branch) || strings.HasPrefix(path.Base(p), "phoenix-") {
 		return ParsePhoenix(p)
 	}
 	entries, err := os.ReadDir(p)
@@ -87,8 +87,10 @@ func FindDiscords() []any {
 			discords = append(discords, discord)
 		}
 	}
-	if phoenix := ParsePhoenix(path.Join(appData, "Discord")); phoenix != nil {
-		discords = append(discords, phoenix)
+	for _, name := range []string{"Discord", "DiscordPTB", "DiscordCanary"} {
+		if phoenix := ParsePhoenix(path.Join(appData, name)); phoenix != nil {
+			discords = append(discords, phoenix)
+		}
 	}
 	return discords
 }
