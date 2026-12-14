@@ -91,7 +91,7 @@ func patchAppAsar(dir string) (err error) {
 }
 
 func (di *DiscordInstall) patch() error {
-	if di.branch == "phoenix" {
+	if isPhoenixBranch(di.branch) {
 		return di.patchPhoenixBootstrap()
 	}
 	Log.Info("Patching " + di.path + "...")
@@ -205,7 +205,7 @@ func unpatchAppAsar(dir string) (errOut error) {
 }
 
 func (di *DiscordInstall) unpatch() error {
-	if di.branch == "phoenix" {
+	if isPhoenixBranch(di.branch) {
 		return di.unpatchPhoenixBootstrap()
 	}
 	Log.Info("Unpatching " + di.path + "...")

@@ -85,7 +85,7 @@ func renderPhoenixSetup(di *DiscordInstall) g.Widget {
 		} else {
 			for index, item := range discords {
 				candidate := item.(*DiscordInstall)
-				if candidate.branch == "phoenix" && filepath.Clean(filepath.Dir(candidate.path)) == filepath.Clean(result.root) {
+				if isPhoenixBranch(candidate.branch) && filepath.Clean(filepath.Dir(candidate.path)) == filepath.Clean(result.root) {
 					radioIdx = index
 					break
 				}
@@ -99,7 +99,7 @@ func renderPhoenixSetup(di *DiscordInstall) g.Widget {
 		return g.Layout{}
 	}
 	body := "Switch this Discord installation to Phoenix, install Vencord and launch it automatically. Discord may close and reopen."
-	button := secondaryButton("Unlock Phoenix", scaled(170), scaled(36), root == "", "Select Discord Stable or Phoenix. Uses Discord's updater and keeps normal Discord launch entries.", func() { startPhoenixSetup(root) })
+	button := secondaryButton("Unlock Phoenix", scaled(170), scaled(36), root == "", "Select Discord Stable, PTB, Canary or their Phoenix installation. Uses Discord's updater and keeps normal Discord launch entries.", func() { startPhoenixSetup(root) })
 	if phoenixSetupBusy.Load() {
 		phoenixSetupText.Lock()
 		body = phoenixSetupText.message

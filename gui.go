@@ -463,7 +463,7 @@ func handleOpenAsarConfirmed(choice *DiscordInstall) {
 }
 
 func handleErr(di *DiscordInstall, err error, action string) {
-	if di.branch == "phoenix" {
+	if isPhoenixBranch(di.branch) {
 		ShowErrorModal("Failed to "+action+" Phoenix.", err.Error(), VencordRepoUrl+"/releases")
 		return
 	}
@@ -955,10 +955,10 @@ func renderHeaderMetadata() g.Widget {
 
 	var buildItems []alignedRowItem
 	switch {
-	case getSelectedDiscord() != nil && getSelectedDiscord().branch == "phoenix":
+	case getSelectedDiscord() != nil && isPhoenixBranch(getSelectedDiscord().branch):
 		buildItems = append(buildItems, rowAlignedLabel("Phoenix beta", ThemeAccentYellow, metaSemi))
 		if getSelectedDiscord().isPatched {
-			buildItems = append(buildItems, rowAlignedLabel("Installed: "+phoenixInstalledRevision(), ThemeGrey2, metaFont))
+			buildItems = append(buildItems, rowAlignedLabel("Installed: "+phoenixInstalledRevision(getSelectedDiscord().branch), ThemeGrey2, metaFont))
 		}
 	case IsDevInstall:
 		buildItems = append(buildItems, rowAlignedLabel("Dev Install", ThemeAccentYellow, metaSemi))
@@ -1272,7 +1272,7 @@ func renderActionButtons(currentDiscord *DiscordInstall, isOpenAsar bool) g.Widg
 		noSelection := !hasValidSelection()
 		waitingGithub := !IsDevInstall && !githubDone.Load()
 		installDisabled := GithubError != nil || waitingGithub || noSelection
-		phoenix := currentDiscord != nil && currentDiscord.branch == "phoenix"
+		phoenix := currentDiscord != nil && isPhoenixBranch(currentDiscord.branch)
 		if phoenix {
 			installDisabled = noSelection
 		}
@@ -1369,14 +1369,7 @@ func renderInstaller() g.Widget {
 
 	currentDiscord := getSelectedDiscord()
 	isOpenAsar := currentDiscord != nil && currentDiscord.IsOpenAsar()
-	noticeTitle := "Official Download Notice"
-	noticeText := "GitHub and vencord.dev are the only official places to get Vencord. Any other site claiming to be us is malicious.\n" +
-		"If you downloaded from any other source, delete / uninstall everything immediately, run a malware scan, and change your Discord password."
-	if VencordRepository != "Vendicated/Vencord" || InstallerRepository != "Vencord/Installer" {
-		noticeTitle = "Community Phoenix Beta"
-		noticeText = "This is an unofficial community build with a limited set of native Phoenix plugins.\n" +
-			"Builds and updates come from this fork's releases. Official Vencord support does not cover this beta."
-	}
+	noticeTitle, noticeText := downloadNotice()
 
 	if CanUpdateSelf() && !showedUpdatePrompt {
 		showedUpdatePrompt = true

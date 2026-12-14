@@ -15,19 +15,23 @@ import (
 //go:embed phoenix_entrypoints.ps1
 var phoenixEntrypoints []byte
 
-func phoenixBootstrapDir() (string, error) {
+func phoenixBootstrapDir(branch ...string) (string, error) {
 	config, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(config, "Vencord", "phoenix", "bootstrap"), nil
+	name := "phoenix"
+	if len(branch) > 0 {
+		name = phoenixBranch(phoenixChannel(branch[0]))
+	}
+	return filepath.Join(config, "Vencord", name, "bootstrap"), nil
 }
 func phoenixLaunchEntries(mode, root, dir string) error {
 	script := filepath.Join(dir, "entrypoints.ps1")
 	if err := os.WriteFile(script, phoenixEntrypoints, 0644); err != nil {
 		return err
 	}
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Mode", mode, "-Root", root, "-Launcher", filepath.Join(dir, "phoenix_mod_loader.exe"), "-Backup", filepath.Join(dir, "entrypoints.json"))
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Mode", mode, "-Root", root, "-Channel", phoenixChannel(filepath.Base(filepath.Dir(dir))), "-Launcher", filepath.Join(dir, "phoenix_mod_loader.exe"), "-Backup", filepath.Join(dir, "entrypoints.json"))
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("Phoenix launch entries: %w: %s", err, output)
@@ -36,7 +40,7 @@ func phoenixLaunchEntries(mode, root, dir string) error {
 	return nil
 }
 func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixBuild) (retErr error) {
-	dir, err := phoenixBootstrapDir()
+	dir, err := phoenixBootstrapDir(di.branch)
 	if err != nil {
 		return err
 	}
@@ -78,11 +82,32 @@ func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixB
 			return err
 		}
 	}
+	if build.Files["phoenix_compatibility.exe"] != "" {
+		if err := copyPhoenixFile(filepath.Join(bundle, "phoenix_compatibility.exe"), filepath.Join(stage, "phoenix_compatibility.exe")); err != nil {
+			return err
+		}
+	}
 	for _, name := range []string{"THIRD-PARTY-NOTICES.txt", "LICENSE.txt"} {
 		if build.Files[name] != "" {
 			if err = copyPhoenixFile(filepath.Join(bundle, name), filepath.Join(stage, name)); err != nil {
 				return err
 			}
+		}
+	}
+	// Keep the release manifest immutable; installed resources use their own verified hashes.
+	installedBuild := *build
+	installedBuild.Files = make(map[string]string, len(build.Files))
+	for name, hash := range build.Files {
+		installedBuild.Files[name] = hash
+	}
+	if len(build.Targets) > 0 {
+		loader := filepath.Join(stage, "phoenix_mod_loader.exe")
+		if err := embedPhoenixLoaderIcon(loader, filepath.Join(filepath.Dir(di.path), "app.ico")); err != nil {
+			return err
+		}
+		installedBuild.Files["phoenix_mod_loader.exe"], err = phoenixHash(loader)
+		if err != nil {
+			return err
 		}
 	}
 	helper := filepath.Join(bundle, "VencordInstallerCli.exe")
@@ -109,7 +134,7 @@ func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixB
 			return err
 		}
 	}
-	config := map[string]any{"discordRoot": filepath.Dir(di.path), "version": build.Version, "exeSha256": build.ExeSHA256, "files": build.Files, "revision": build.Revision, "installerPath": helperPath}
+	config := map[string]any{"channel": phoenixChannel(di.branch), "executable": phoenixExecutable(di.branch), "discordRoot": filepath.Dir(di.path), "version": build.Version, "exeSha256": build.ExeSHA256, "files": installedBuild.Files, "revision": build.Revision, "installerPath": helperPath}
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err
@@ -117,7 +142,11 @@ func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixB
 	if err = os.WriteFile(filepath.Join(stage, "launch.json"), data, 0644); err != nil {
 		return err
 	}
-	if err := copyPhoenixFile(filepath.Join(bundle, "build.json"), filepath.Join(stage, "build.json")); err != nil {
+	installedManifest, err := json.MarshalIndent(&installedBuild, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(stage, "build.json"), installedManifest, 0644); err != nil {
 		return err
 	}
 	defer func() {
@@ -154,7 +183,7 @@ func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixB
 }
 
 func phoenixBootstrapIsInstalled(versionDir string) bool {
-	dir, err := phoenixBootstrapDir()
+	dir, err := phoenixBootstrapDir(phoenixBranchForVersion(versionDir))
 	if err != nil {
 		return false
 	}
@@ -169,7 +198,7 @@ func phoenixBootstrapIsInstalled(versionDir string) bool {
 	if json.Unmarshal(data, &config) != nil {
 		return false
 	}
-	return strings.EqualFold(resolvePath(config.Root), resolvePath(filepath.Dir(versionDir))) && "phoenix-"+config.Version == filepath.Base(versionDir) && ExistsFile(filepath.Join(dir, "phoenix_mod_loader.exe"))
+	return strings.EqualFold(resolvePath(config.Root), resolvePath(filepath.Dir(versionDir))) && ExistsFile(filepath.Join(dir, "phoenix_mod_loader.exe"))
 }
 
 func (di *DiscordInstall) patchPhoenixBootstrap() error {
@@ -182,11 +211,11 @@ func (di *DiscordInstall) patchPhoenixBootstrap() error {
 	if err != nil {
 		return err
 	}
-	sum, err := phoenixHash(filepath.Join(di.path, "Discord.exe"))
+	sum, err := phoenixHash(filepath.Join(di.path, phoenixExecutable(di.branch)))
 	if err != nil {
 		return err
 	}
-	if sum != build.ExeSHA256 || filepath.Base(di.path) != "phoenix-"+build.Version {
+	if compatibilityErr := phoenixCompatible(di, build); compatibilityErr != nil || sum != build.ExeSHA256 {
 		return fmt.Errorf("unsupported Phoenix build")
 	}
 	for _, name := range append(append([]string{}, phoenixFiles...), "phoenix_mod_loader.exe") {
@@ -203,6 +232,9 @@ func (di *DiscordInstall) patchPhoenixBootstrap() error {
 		if err != nil || actual != expected {
 			return fmt.Errorf("bundle checksum mismatch: %s", name)
 		}
+	}
+	if _, err := validatePhoenixCapabilities(di, bundle, build); err != nil {
+		return err
 	}
 	proxy := filepath.Join(di.path, "winmm.dll")
 	legacy := ExistsFile(proxy)
@@ -230,7 +262,7 @@ func (di *DiscordInstall) patchPhoenixBootstrap() error {
 }
 
 func (di *DiscordInstall) unpatchPhoenixBootstrap() error {
-	dir, err := phoenixBootstrapDir()
+	dir, err := phoenixBootstrapDir(di.branch)
 	if err != nil {
 		return err
 	}
@@ -239,7 +271,7 @@ func (di *DiscordInstall) unpatchPhoenixBootstrap() error {
 		if err := phoenixLaunchEntries("uninstall", filepath.Dir(di.path), dir); err != nil {
 			return err
 		}
-		for _, name := range []string{"phoenix_mod_loader.exe", "phoenix_mod_host.dll", "phoenix_switcher_test.dll", "plugin.json", "SUNBIRD-LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "LICENSE.txt", "build.json", "launch.json", "entrypoints.json", "entrypoints.ps1", "bootstrap.log"} {
+		for _, name := range []string{"phoenix_mod_loader.exe", "phoenix_mod_host.dll", "phoenix_switcher_test.dll", "plugin.json", "SUNBIRD-LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "LICENSE.txt", "build.json", "launch.json", "entrypoints.json", "entrypoints.ps1", "bootstrap.log", "phoenix_compatibility.exe"} {
 			if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
 				return err
 			}

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -62,7 +63,7 @@ func crossIcon() string {
 
 func isValidBranch(branch string) bool {
 	switch branch {
-	case "", "stable", "ptb", "canary", "phoenix", "auto":
+	case "", "stable", "ptb", "canary", "phoenix", "phoenix-ptb", "phoenix-canary", "auto":
 		return true
 	default:
 		return false
@@ -92,14 +93,14 @@ func main() {
 	var installOpenAsarFlag = flag.Bool("install-openasar", false, "Install OpenAsar")
 	var uninstallOpenAsarFlag = flag.Bool("uninstall-openasar", false, "Uninstall OpenAsar")
 	var locationFlag = flag.String("location", "", "The location of the Discord install to modify")
-	var branchFlag = flag.String("branch", "", "The branch of Discord to modify [auto|stable|ptb|canary|phoenix]")
+	var branchFlag = flag.String("branch", "", "The branch of Discord to modify [auto|stable|ptb|canary|phoenix|phoenix-ptb|phoenix-canary]")
 	flag.Parse()
 	if *releaseInfoFlag {
 		protocol := 0
 		if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
 			protocol = 1
 		}
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"vencordRepository": VencordRepository, "installerRepository": InstallerRepository, "channel": ReleaseChannel, "releaseUrl": ReleaseUrl, "installerReleaseUrl": InstallerReleaseUrl, "phoenixSetupProtocol": protocol})
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"vencordRepository": VencordRepository, "installerRepository": InstallerRepository, "channel": ReleaseChannel, "releaseUrl": ReleaseUrl, "installerReleaseUrl": InstallerReleaseUrl, "phoenixSetupProtocol": protocol, "phoenixCompatibilityProtocol": protocol})
 		return
 	}
 
@@ -120,14 +121,19 @@ func main() {
 	}
 	if *unlockPhoenixFlag {
 		IsDevInstall = os.Getenv("VENCORD_DEV_INSTALL") == "1"
-		if *installFlag || *updateFlag || *uninstallFlag || *updateSelfFlag || *checkUpdatesFlag || *installOpenAsarFlag || *uninstallOpenAsarFlag || (*branchFlag != "" && *branchFlag != "phoenix" && *branchFlag != "stable") {
-			die("Use --unlock-phoenix by itself, optionally with --location pointing to Discord Stable.")
+		if *installFlag || *updateFlag || *uninstallFlag || *updateSelfFlag || *checkUpdatesFlag || *installOpenAsarFlag || *uninstallOpenAsarFlag || (*branchFlag != "" && !isPhoenixBranch(*branchFlag) && *branchFlag != "stable" && *branchFlag != "ptb" && *branchFlag != "canary") {
+			die("Use --unlock-phoenix by itself, optionally with --location pointing to Discord Stable, PTB or Canary.")
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 		defer cancel()
-		if err := unlockPhoenix(ctx, *locationFlag, func(message string) { Log.Info(message) }); err != nil {
+		setupLocation := *locationFlag
+		if setupLocation == "" && *branchFlag != "" {
+			rootName := map[string]string{"stable": "Discord", "ptb": "DiscordPTB", "canary": "DiscordCanary"}[phoenixChannel(*branchFlag)]
+			setupLocation = filepath.Join(os.Getenv("LOCALAPPDATA"), rootName)
+		}
+		if err := unlockPhoenix(ctx, setupLocation, func(message string) { Log.Info(message) }); err != nil {
 			die(err.Error())
 		}
 		exitSuccess()
@@ -139,13 +145,13 @@ func main() {
 			target = ParseDiscord(*locationFlag, "")
 		} else {
 			for _, item := range FindDiscords() {
-				if di := item.(*DiscordInstall); di.branch == "phoenix" {
+				if di := item.(*DiscordInstall); isPhoenixBranch(di.branch) {
 					target = di
 					break
 				}
 			}
 		}
-		if target == nil || target.branch != "phoenix" {
+		if target == nil || !isPhoenixBranch(target.branch) {
 			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"error": "Install Phoenix through Discord's Switch to Phoenix flow first."})
 			os.Exit(1)
 		}
@@ -176,10 +182,10 @@ func main() {
 	}
 
 	if !isValidBranch(*branchFlag) {
-		die("The 'branch' flag must be one of the following: [auto|stable|ptb|canary|phoenix]")
+		die("The 'branch' flag must be one of the following: [auto|stable|ptb|canary|phoenix|phoenix-ptb|phoenix-canary]")
 	}
 
-	if (*installFlag || *updateFlag) && *branchFlag != "phoenix" {
+	if (*installFlag || *updateFlag) && !isPhoenixBranch(*branchFlag) {
 		if !<-GithubDoneChan {
 			die("Not " + Ternary(*installFlag, "installing", "updating") + " as fetching release data failed. If this issue persists, see https://vencord.dev/support")
 		}
@@ -263,7 +269,7 @@ func main() {
 			handlePromptError(err)
 		}
 		Log.Info("Repairing Vencord files...")
-		if discord.branch != "phoenix" {
+		if !isPhoenixBranch(discord.branch) {
 			err = installLatestBuilds()
 		}
 		if err == nil {

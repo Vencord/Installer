@@ -140,7 +140,7 @@ func TestPhoenixUnlockFirstInstallUsesClassicHandoffBeforePatchingAndSelecting(t
 	}
 	entries, _ := os.ReadDir(filepath.Join(BaseDir, "phoenix", "setup"))
 	for _, entry := range entries {
-		if entry.Name() != ".setup.lock" {
+		if entry.Name() != ".setup.lock" && !strings.HasSuffix(entry.Name(), ".log") {
 			t.Fatal("setup request was not cleaned up:", entry.Name())
 		}
 	}
