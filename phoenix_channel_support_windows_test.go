@@ -57,3 +57,34 @@ func TestPhoenixCustomRootUsesPackagingChannel(t *testing.T) {
 		t.Fatal("packaging channel lost")
 	}
 }
+
+func TestPhoenixTargetsRequireAnInstalledExecutableForTheirOwnChannel(t *testing.T) {
+	for _, channel := range []string{"stable", "ptb", "canary"} {
+		t.Run(channel, func(t *testing.T) {
+			parent := t.TempDir()
+			name := map[string]string{"stable": "Discord", "ptb": "DiscordPTB", "canary": "DiscordCanary"}[channel]
+			root := filepath.Join(parent, name)
+			_ = os.MkdirAll(filepath.Join(root, "app-1.0.1", "resources"), 0755)
+			if ParsePhoenix(root) != nil {
+				t.Fatal("classic-only channel advertised Phoenix")
+			}
+			version := filepath.Join(root, "phoenix-2.0.123")
+			_ = os.MkdirAll(version, 0755)
+			packaging, _ := json.Marshal(map[string]string{"platform": "win", "channel": channel, "runtime_executable": phoenixExecutable(channel)})
+			_ = os.WriteFile(filepath.Join(version, "discord-packaging.json"), packaging, 0644)
+			if ParsePhoenix(root) != nil {
+				t.Fatal("incomplete download advertised Phoenix")
+			}
+			_ = os.WriteFile(filepath.Join(version, phoenixExecutable(channel)), []byte("installed-fixture"), 0644)
+			actual := ParsePhoenix(root)
+			if actual == nil || actual.branch != phoenixBranch(channel) {
+				t.Fatal("installed matching target missing", actual)
+			}
+			_ = os.MkdirAll(filepath.Join(root, "install-state"), 0755)
+			_ = os.WriteFile(filepath.Join(root, "install-state", "phoenix.toml"), []byte("next = \"2.0.124\"\n"), 0644)
+			if ParsePhoenix(root) != nil {
+				t.Fatal("stale cached build substituted for an absent selected installation")
+			}
+		})
+	}
+}

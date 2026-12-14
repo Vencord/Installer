@@ -116,11 +116,9 @@ func ParsePhoenix(root string) *DiscordInstall {
 			continue
 		}
 		active := "phoenix-" + strings.Trim(strings.TrimSpace(value), `"`)
-		for i, candidate := range candidates {
-			if filepath.Base(candidate) == active {
-				candidates[0], candidates[i] = candidates[i], candidates[0]
-				break
-			}
+		if !strings.HasPrefix(filepath.Base(root), "phoenix-") {
+			// The launcher-selected installation is authoritative; stale caches are not targets.
+			candidates = []string{filepath.Join(clientRoot, active)}
 		}
 		break
 	}
@@ -143,6 +141,12 @@ func ParsePhoenix(root string) *DiscordInstall {
 		}
 		if channel != "stable" && channel != "ptb" && channel != "canary" {
 			continue
+		}
+		switch strings.ToLower(filepath.Base(clientRoot)) {
+		case "discord", "discordptb", "discordcanary":
+			if GetBranch(clientRoot) != channel {
+				continue
+			}
 		}
 		branch := phoenixBranch(channel)
 		if packaging.RuntimeExecutable != phoenixExecutable(branch) || !ExistsFile(filepath.Join(dir, packaging.RuntimeExecutable)) {
