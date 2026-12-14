@@ -81,7 +81,7 @@ func TestPhoenixTargetsRequireAnInstalledExecutableForTheirOwnChannel(t *testing
 				t.Fatal("installed matching target missing", actual)
 			}
 			_ = os.MkdirAll(filepath.Join(root, "install-state"), 0755)
-			_ = os.WriteFile(filepath.Join(root, "install-state", "phoenix.toml"), []byte("next = \"2.0.124\"\n"), 0644)
+			_ = os.WriteFile(filepath.Join(root, "install-state", "phoenix.toml"), []byte(`next = "2.0.124"`+"\n"), 0644)
 			if ParsePhoenix(root) != nil {
 				t.Fatal("stale cached build substituted for an absent selected installation")
 			}

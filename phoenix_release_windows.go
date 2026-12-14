@@ -107,14 +107,14 @@ func phoenixCompatible(di *DiscordInstall, build *phoenixBuild) error {
 		}
 	}
 	if filepath.Base(di.path) != "phoenix-"+build.Version {
-		return fmt.Errorf("this Phoenix release supports client %s; the installed client needs a compatibility update", build.Version)
+		return fmt.Errorf("this published release uses an older exact-client guard (sample %s). Update the paired installer/release for structural compatibility checks; this is not a compatibility verdict on the installed client", build.Version)
 	}
 	sum, err := phoenixHash(filepath.Join(di.path, phoenixExecutable(di.branch)))
 	if err != nil {
 		return err
 	}
 	if sum != build.ExeSHA256 {
-		return fmt.Errorf("the installed Phoenix executable does not match the supported release")
+		return fmt.Errorf("this published release lacks structural validation for the installed executable; update the paired release before loading it")
 	}
 	return nil
 }
@@ -163,12 +163,27 @@ func checkPhoenixUpdateStatus(di *DiscordInstall) (*phoenixUpdateStatus, error) 
 			if scanErr != nil {
 				status.Message = scanErr.Error()
 			}
+			if status.UpdateAvailable {
+				status.Message = "A newer Vencord release is available. It will be validated before installation. Current installation: " + status.Message
+			}
 			return status, nil
 		}
+		status.Message = fmt.Sprintf("%d compatibility checks completed; %d checks failed.", report.Checked, report.Failed)
+		if report.Failed > 0 {
+			for _, failure := range report.Failures {
+				status.Message += " " + failure.Feature + ": " + failure.Check + "."
+			}
+		} else {
+			status.Message = fmt.Sprintf("All %d compatibility checks passed.", report.Checked)
+		}
 	}
+	compatibility := status.Message
 	status.Message = "Vencord for Phoenix is up to date."
 	if status.UpdateAvailable {
 		status.Message = "A Vencord for Phoenix update is available."
+	}
+	if compatibility != "" {
+		status.Message += " " + compatibility
 	}
 	return status, nil
 }
