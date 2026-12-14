@@ -73,7 +73,7 @@ func unlockPhoenix(ctx context.Context, root string, progress func(string)) erro
 			if err != nil {
 				return err
 			}
-			output, err := phoenixSetupCommand(filepath.Join(bootstrap, "phoenix_mod_loader.exe"), "--installed").CombinedOutput()
+			output, err := phoenixSetupCommand(filepath.Join(bootstrap, "phoenix_mod_loader.exe"), "--installed", "--require-native").CombinedOutput()
 			if err != nil {
 				return fmt.Errorf("Phoenix launcher: %w: %s", err, output)
 			}
@@ -200,10 +200,27 @@ func runPhoenixSetup(ctx context.Context, root string, progress func(string), ac
 			}
 		}
 	}()
+	setupLog := filepath.Join(setupDir, "setup-"+GetBranch(root)+".log")
+	writeSetupLog := func(message string) {
+		file, err := os.OpenFile(setupLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+		if err == nil {
+			defer file.Close()
+			_, _ = fmt.Fprintf(file, "%s %s\n", time.Now().UTC().Format(time.RFC3339), message)
+		}
+	}
+	writeSetupLog("Starting Phoenix setup for " + root)
+	defer func() {
+		if retErr != nil {
+			writeSetupLog("Setup failed: " + retErr.Error())
+		} else {
+			writeSetupLog("Managed Phoenix startup acknowledged")
+		}
+	}()
 	step := func(message string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		writeSetupLog(message)
 		progress(message)
 		return nil
 	}

@@ -45,6 +45,11 @@ func validatePhoenixCapabilities(di *DiscordInstall, bundle string, build *phoen
 	if err = os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 		return nil, err
 	}
+	clientPath := filepath.Join(di.path, phoenixExecutable(di.branch))
+	clientHash, err := phoenixHash(clientPath)
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, scanner, filepath.Join(di.path, phoenixExecutable(di.branch)), "--compatibility", "--report", file)
@@ -62,6 +67,18 @@ func validatePhoenixCapabilities(di *DiscordInstall, bundle string, build *phoen
 	}
 	if report.SchemaVersion != 1 || report.Checked == 0 || (report.Supported && len(report.CriticalFailures) > 0) {
 		return nil, fmt.Errorf("invalid native compatibility report")
+	}
+	afterHash, err := phoenixHash(clientPath)
+	if err != nil || afterHash != clientHash {
+		return nil, fmt.Errorf("Phoenix changed during compatibility validation; retry installation")
+	}
+	cache := filepath.Join(filepath.Dir(dir), "compatibility")
+	if err := os.MkdirAll(cache, 0755); err != nil {
+		return nil, err
+	}
+	// Reuse this exact scan on the first launch, still invalidated by either file hash.
+	if err := writePhoenixSetupFile(filepath.Join(cache, clientHash+"-"+actual+".json"), data); err != nil {
+		return nil, err
 	}
 	Log.Info(fmt.Sprintf("Phoenix compatibility: %d checks; %d failures. Details: %s", report.Checked, report.Failed, file))
 	for _, failure := range report.Failures {

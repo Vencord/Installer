@@ -94,6 +94,22 @@ func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixB
 			}
 		}
 	}
+	// Keep the release manifest immutable; installed resources use their own verified hashes.
+	installedBuild := *build
+	installedBuild.Files = make(map[string]string, len(build.Files))
+	for name, hash := range build.Files {
+		installedBuild.Files[name] = hash
+	}
+	if len(build.Targets) > 0 {
+		loader := filepath.Join(stage, "phoenix_mod_loader.exe")
+		if err := embedPhoenixLoaderIcon(loader, filepath.Join(filepath.Dir(di.path), "app.ico")); err != nil {
+			return err
+		}
+		installedBuild.Files["phoenix_mod_loader.exe"], err = phoenixHash(loader)
+		if err != nil {
+			return err
+		}
+	}
 	helper := filepath.Join(bundle, "VencordInstallerCli.exe")
 	if build.Files["VencordInstallerCli.exe"] == "" {
 		if buildinfo.UiType != buildinfo.UiTypeCli {
@@ -118,7 +134,7 @@ func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixB
 			return err
 		}
 	}
-	config := map[string]any{"channel": phoenixChannel(di.branch), "executable": phoenixExecutable(di.branch), "discordRoot": filepath.Dir(di.path), "version": build.Version, "exeSha256": build.ExeSHA256, "files": build.Files, "revision": build.Revision, "installerPath": helperPath}
+	config := map[string]any{"channel": phoenixChannel(di.branch), "executable": phoenixExecutable(di.branch), "discordRoot": filepath.Dir(di.path), "version": build.Version, "exeSha256": build.ExeSHA256, "files": installedBuild.Files, "revision": build.Revision, "installerPath": helperPath}
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err
@@ -126,7 +142,11 @@ func (di *DiscordInstall) installPhoenixBootstrap(bundle string, build *phoenixB
 	if err = os.WriteFile(filepath.Join(stage, "launch.json"), data, 0644); err != nil {
 		return err
 	}
-	if err := copyPhoenixFile(filepath.Join(bundle, "build.json"), filepath.Join(stage, "build.json")); err != nil {
+	installedManifest, err := json.MarshalIndent(&installedBuild, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(stage, "build.json"), installedManifest, 0644); err != nil {
 		return err
 	}
 	defer func() {
