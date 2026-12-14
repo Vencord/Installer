@@ -50,14 +50,25 @@ func validatePhoenixCapabilities(di *DiscordInstall, bundle string, build *phoen
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, scanner, filepath.Join(di.path, phoenixExecutable(di.branch)), "--compatibility", "--report", file)
-	cmd.SysProcAttr = phoenixSetupProcessAttributes()
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("native compatibility check failed: %w: %.1000s", err, output)
+	cache := filepath.Join(filepath.Dir(dir), "compatibility")
+	cached := filepath.Join(cache, clientHash+"-"+actual+".json")
+	data, cacheErr := os.ReadFile(cached)
+	var prior phoenixCapabilityReport
+	if cacheErr == nil && json.Unmarshal(data, &prior) == nil && prior.SchemaVersion == 1 && prior.Checked > 0 && !(prior.Supported && len(prior.CriticalFailures) > 0) {
+		if err = writePhoenixSetupFile(file, data); err != nil {
+			return nil, err
+		}
+		Log.Info("Reusing compatibility checks for the exact client and checker hashes.")
+	} else {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, scanner, clientPath, "--compatibility", "--report", file)
+		cmd.SysProcAttr = phoenixSetupProcessAttributes()
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return nil, fmt.Errorf("native compatibility check failed: %w: %.1000s", err, output)
+		}
 	}
-	data, err := os.ReadFile(file)
+	data, err = os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +83,6 @@ func validatePhoenixCapabilities(di *DiscordInstall, bundle string, build *phoen
 	if err != nil || afterHash != clientHash {
 		return nil, fmt.Errorf("Phoenix changed during compatibility validation; retry installation")
 	}
-	cache := filepath.Join(filepath.Dir(dir), "compatibility")
 	if err := os.MkdirAll(cache, 0755); err != nil {
 		return nil, err
 	}
