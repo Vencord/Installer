@@ -1369,14 +1369,7 @@ func renderInstaller() g.Widget {
 
 	currentDiscord := getSelectedDiscord()
 	isOpenAsar := currentDiscord != nil && currentDiscord.IsOpenAsar()
-	noticeTitle := "Official Download Notice"
-	noticeText := "GitHub and vencord.dev are the only official places to get Vencord. Any other site claiming to be us is malicious.\n" +
-		"If you downloaded from any other source, delete / uninstall everything immediately, run a malware scan, and change your Discord password."
-	if VencordRepository != "Vendicated/Vencord" || InstallerRepository != "Vencord/Installer" {
-		noticeTitle = "Community Phoenix Beta"
-		noticeText = "This is an unofficial community build with a limited set of native Phoenix plugins.\n" +
-			"Builds and updates come from this fork's releases. Official Vencord support does not cover this beta."
-	}
+	noticeTitle, noticeText := downloadNotice()
 
 	if CanUpdateSelf() && !showedUpdatePrompt {
 		showedUpdatePrompt = true
