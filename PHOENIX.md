@@ -48,7 +48,7 @@ Custom themes and QuickCSS-style editing remain planned investigation areas. The
 
 Stable, PTB and Canary have been validated. Successive Canary builds informed the reviewed compatibility variants; maintenance effort for arbitrary future changes is not yet established. The maintenance commitment and feature-testing limits below apply to all three channels.
 
-## Release configuration
+## Official distribution
 
 Reusable source defaults to the official Vencord and Installer repositories. Fork-only community branding and release publishers are excluded from this proposal. Native release assets still require maintainer coordination before an official distribution is available.
 
