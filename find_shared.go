@@ -1,6 +1,9 @@
 package main
 
-import "path"
+import (
+	"path"
+	"strings"
+)
 
 var macDiscordScanDenied bool
 
@@ -10,6 +13,13 @@ func isResourcesFolderValid(dir string) bool {
 
 func isResourcesFolderPatched(dir string) bool {
 	return ExistsFile(path.Join(dir, "_app.asar"))
+}
+
+func parseCustomInstall(dir string) *DiscordInstall {
+	if install := ParseDiscord(dir, ""); install != nil {
+		return install
+	}
+	return ParseDiscordNew(dir, "", strings.Contains(dir, "com.discordapp"))
 }
 
 func findMatchingInstall(list []*DiscordInstall, target *DiscordInstall) (*DiscordInstall, int) {

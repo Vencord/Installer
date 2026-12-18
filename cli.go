@@ -25,14 +25,13 @@ var interactive = false
 var ansiSupported = false
 
 var (
-	styleBold       = color.New(color.Bold)
-	styleFaint      = color.New(color.Faint)
-	styleCyan       = color.New(color.FgCyan)
-	styleBoldCyan   = color.New(color.FgCyan, color.Bold)
-	styleGreen      = color.New(color.FgGreen)
-	styleRed        = color.New(color.FgRed)
-	styleYellow     = color.New(color.FgYellow)
-	styleBoldYellow = color.New(color.FgYellow, color.Bold)
+	styleBold     = color.New(color.Bold)
+	styleFaint    = color.New(color.Faint)
+	styleCyan     = color.New(color.FgCyan)
+	styleBoldCyan = color.New(color.FgCyan, color.Bold)
+	styleGreen    = color.New(color.FgGreen)
+	styleRed      = color.New(color.FgRed)
+	styleYellow   = color.New(color.FgYellow)
 )
 
 func selectArrowIcon() string {
@@ -104,7 +103,7 @@ func main() {
 		return
 	}
 
-	InitGithubDownloader()
+	githubDone := InitGithubDownloader()
 
 	if *updateSelfFlag {
 		if !<-SelfUpdateCheckDoneChan {
@@ -126,7 +125,7 @@ func main() {
 	}
 
 	if *installFlag || *updateFlag {
-		if !<-GithubDoneChan {
+		if !<-githubDone {
 			die("Not " + Ternary(*installFlag, "installing", "updating") + " as fetching release data failed. If this issue persists, see https://vencord.dev/support")
 		}
 	}
@@ -363,11 +362,7 @@ func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall,
 	}
 
 	if dir != "" {
-		if discord := ParseDiscord(dir, branch); discord != nil {
-			return discord, nil
-		}
-
-		if discord := ParseDiscordNew(dir, branch, strings.Contains(dir, "com.discordapp")); discord != nil {
+		if discord := parseCustomInstall(dir); discord != nil {
 			return discord, nil
 		}
 
@@ -615,19 +610,4 @@ func formatDiscordSelectItem(install *DiscordInstall, maxItemWidth, maxDetailWid
 		selected: selected,
 		details:  details,
 	}, true
-}
-
-func InstallLatestBuilds() error {
-	if IsDevInstall {
-		return nil
-	}
-
-	return installLatestBuilds()
-}
-
-func HandleScuffedInstall() {
-	_, _ = styleBoldYellow.Println("Hold On!")
-	_, _ = styleYellow.Println("You have a broken Discord Install.")
-	_, _ = styleYellow.Println("Please reinstall Discord before proceeding!")
-	_, _ = styleYellow.Println("Otherwise, Vencord will likely not work.")
 }

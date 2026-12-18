@@ -118,7 +118,6 @@ func CheckScuffedInstall() bool {
 	programData := os.Getenv("PROGRAMDATA")
 	for _, discordName := range windowsNames {
 		if ExistsFile(path.Join(programData, username, discordName)) {
-			HandleScuffedInstall()
 			return true
 		}
 	}

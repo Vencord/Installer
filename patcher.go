@@ -90,11 +90,23 @@ func patchAppAsar(dir string) (err error) {
 	return nil
 }
 
+type downloadError struct{ error }
+
+func downloadBuilds() error {
+	if IsDevInstall {
+		return nil
+	}
+	if err := installLatestBuilds(); err != nil {
+		return downloadError{err}
+	}
+	return nil
+}
+
 func (di *DiscordInstall) patch() error {
 	Log.Info("Patching " + di.path + "...")
 	if LatestHash != InstalledHash {
-		if err := InstallLatestBuilds(); err != nil {
-			return nil // already shown dialog so don't return same error again
+		if err := downloadBuilds(); err != nil {
+			return err
 		}
 	}
 

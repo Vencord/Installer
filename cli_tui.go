@@ -296,12 +296,7 @@ func (m customLocationModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.errMsg = "Please enter a path to a Discord installation"
 				return m, nil
 			}
-			if di := ParseDiscord(raw, ""); di != nil {
-				m.result = di
-				m.done = true
-				return m, tea.Quit
-			}
-			if di := ParseDiscordNew(raw, "", strings.Contains(raw, "com.discordapp")); di != nil {
+			if di := parseCustomInstall(raw); di != nil {
 				m.result = di
 				m.done = true
 				return m, tea.Quit

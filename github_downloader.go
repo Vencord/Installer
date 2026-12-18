@@ -31,8 +31,6 @@ type GithubRelease struct {
 }
 
 var ReleaseData GithubRelease
-var GithubError error
-var GithubDoneChan chan bool
 
 var InstalledHash = "None"
 var LatestHash = "Unknown"
@@ -69,7 +67,7 @@ func GetGithubRelease(url, fallbackUrl string) (*GithubRelease, error) {
 		}
 
 		err = errors.New(res.Status)
-		Log.Error(url, "returned Non-OK status", GithubError)
+		Log.Error(url, "returned Non-OK status", err)
 		return nil, err
 	}
 
@@ -83,19 +81,12 @@ func GetGithubRelease(url, fallbackUrl string) (*GithubRelease, error) {
 	return &data, nil
 }
 
-func FetchGithubRelease() {
-	GithubDoneChan = make(chan bool, 1)
-	GithubError = nil
-
+func FetchGithubRelease() <-chan bool {
+	done := make(chan bool, 1)
 	go func() {
-		// Make sure UI updates once the request either finished or failed
-		defer func() {
-			GithubDoneChan <- GithubError == nil
-		}()
-
 		data, err := GetGithubRelease(ReleaseUrl, ReleaseUrlFallback)
 		if err != nil {
-			GithubError = err
+			done <- false
 			return
 		}
 
@@ -105,21 +96,25 @@ func FetchGithubRelease() {
 		LatestHash = data.Name[i:]
 		Log.Debug("Finished fetching GitHub Data")
 		Log.Debug("Latest hash is", LatestHash, "Local Install is", Ternary(LatestHash == InstalledHash, "up to date!", "outdated!"))
+		done <- true
 	}()
+	return done
 }
 
-func InitGithubDownloader() {
+func InitGithubDownloader() <-chan bool {
 	IsDevInstall = os.Getenv("VENCORD_DEV_INSTALL") == "1"
 	Log.Debug("Is Dev Install: ", IsDevInstall)
 	if IsDevInstall {
-		GithubDoneChan = make(chan bool, 1)
-		GithubDoneChan <- true
-		return
+		done := make(chan bool, 1)
+		done <- true
+		return done
 	}
 
-	FetchGithubRelease()
+	readInstalledHash()
+	return FetchGithubRelease()
+}
 
-	// Check hash of installed version if exists
+func readInstalledHash() {
 	f, err := os.Open(Patcher)
 	if err != nil {
 		return
@@ -155,6 +150,11 @@ func installLatestBuilds() (retErr error) {
 		Log.Warn("Failed to create", pkgJsonFile, err)
 	}
 
+	var firstFailure sync.Once
+	recordFailure := func(err error) {
+		firstFailure.Do(func() { retErr = err })
+	}
+
 	var wg sync.WaitGroup
 	var downloadedFiles atomic.Uint64
 
@@ -170,25 +170,29 @@ func installLatestBuilds() (retErr error) {
 				Log.Debug("Downloading file", ass.Name)
 
 				res, err := http.Get(ass.DownloadURL)
-				if err == nil && res.StatusCode >= 300 {
-					err = errors.New(res.Status)
+				if err == nil {
+					defer res.Body.Close()
+					if res.StatusCode >= 300 {
+						err = errors.New(res.Status)
+					}
 				}
 				if err != nil {
 					Log.Error("Failed to download", ass.Name+":", err)
-					retErr = err
+					recordFailure(err)
 					return
 				}
 				outFile := path.Join(FilesDir, ass.Name)
 				out, err := os.OpenFile(outFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
 				if err != nil {
 					Log.Error("Failed to create", outFile+":", err)
-					retErr = err
+					recordFailure(err)
 					return
 				}
+				defer out.Close()
 				read, err := io.Copy(out, res.Body)
 				if err != nil {
 					Log.Error("Failed to download to", outFile+":", err)
-					retErr = err
+					recordFailure(err)
 					return
 				}
 				contentLength := res.Header.Get("Content-Length")
@@ -196,7 +200,7 @@ func installLatestBuilds() (retErr error) {
 				if expected != contentLength {
 					err = errors.New("Unexpected end of input. Content-Length was " + contentLength + ", but I only read " + expected)
 					Log.Error(err.Error())
-					retErr = err
+					recordFailure(err)
 					return
 				}
 				downloadedFiles.Add(1)

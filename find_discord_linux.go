@@ -109,10 +109,13 @@ func ParseDiscord(p, _ string) *DiscordInstall {
 
 	needsFlatpakResolve := strings.Contains(p, "/flatpak/") && !strings.Contains(p, "/current/active/files/")
 	if needsFlatpakResolve {
-		discordName := strings.ToLower(name[len("com.discordapp."):])
-		if discordName != "discord" { //
-			// DiscordCanary -> discord-canary
-			discordName = discordName[:7] + "-" + discordName[7:]
+		branch, ok := strings.CutPrefix(name, "com.discordapp.Discord")
+		if !ok {
+			return nil
+		}
+		discordName := "discord"
+		if branch != "" {
+			discordName += "-" + strings.ToLower(branch)
 		}
 		p = path.Join(p, "current/active/files", discordName)
 	}
