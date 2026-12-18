@@ -14,23 +14,16 @@ DMG 		?= 0
 
 LDFLAGS 	?= -s -w -X 'vencordinstaller/buildinfo.InstallerGitHash=$(HASH)' -X 'vencordinstaller/buildinfo.InstallerTag=$(VERSION)'
 TAGS    	?= static
-CGO 		:= 0
 POSTFIX 	:=
-
-ifeq ($(PLATFORM),windows)
-ifeq ($(GUI),0)
-LDFLAGS 	+= -extldflags=-static
-else
-LDFLAGS 	+= -H=windowsgui -extldflags=-static
-endif # GUI
-endif # PLATFORM
 
 ifeq ($(GUI),0)
 TAGS 		+= cli
 POSTFIX 	:= Cli
-else
-CGO 		:= 1
-endif # GUI
+else ifeq ($(PLATFORM),windows)
+LDFLAGS 	+= -H=windowsgui
+endif
+
+export CGO_ENABLED := 0
 
 # macOS specific
 MACOS_ARCHS := $(ARCH)
@@ -45,8 +38,6 @@ build:
 
 ifeq ($(PLATFORM),darwin)
 	for arch in $(MACOS_ARCHS); do \
-		MACOSX_DEPLOYMENT_TARGET=10.13 \
-		CGO_ENABLED=$(CGO) \
 		GOOS=$(PLATFORM) \
 		GOARCH=$$arch \
 		go build \
@@ -96,17 +87,14 @@ else # GUI
 endif # GUI
 
 else ifeq ($(PLATFORM),windows) # PLATFORM
-	export GOROOT=/mingw64/lib/go
-	export GOPATH=/mingw64
-
 	go-winres make --product-version "git-tag"
-	CGO_ENABLED=$(CGO) GOOS=$(PLATFORM) GOARCH=$(ARCH) \
+	GOOS=$(PLATFORM) GOARCH=$(ARCH) \
 		go build -v -tags "$(TAGS)" \
 		-ldflags "$(LDFLAGS)" \
 		-o build/VencordInstaller$(POSTFIX).exe
 
 else # PLATFORM
-	CGO_ENABLED=$(CGO) GOOS=$(PLATFORM) GOARCH=$(ARCH) go build \
+	GOOS=$(PLATFORM) GOARCH=$(ARCH) go build \
 		-v \
 		-tags "$(TAGS)" \
 		-ldflags "$(LDFLAGS)" \
@@ -119,7 +107,6 @@ GO_FILE_TEMPLATE := $(foreach group,GoFiles CgoFiles,\
 
 test: SHELL := bash
 test: .SHELLFLAGS := -o pipefail -c
-test: export CGO_ENABLED := $(CGO)
 test: export GOOS := $(PLATFORM)
 test: export GOARCH := $(ARCH)
 test: export GOFLAGS := $(GOFLAGS) "-tags=$(TAGS)"

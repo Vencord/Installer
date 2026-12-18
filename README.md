@@ -10,19 +10,11 @@ See https://vencord.dev/download
 
 ## Building from source
 
-### Prerequisites 
+### Prerequisites
 
-You need to install the [Go programming language](https://go.dev/doc/install) and GCC, the GNU Compiler Collection (MinGW on Windows)
+Install [Go](https://go.dev/doc/install) 1.27.3 or later. Both the CLI and the native [MyGo](https://mygo.run) GUI build with CGO disabled.
 
-<details>
-<summary>Additionally, if you're using Linux, you have to install some additional dependencies:</summary>
-
-```sh
-apt install -y libgl-dev libx11-dev
-dnf install libglvnd-devel libX11-devel
-```
-
-</details>
+The GUI runs on Windows 10 or later, macOS 13 or later, and Linux with GTK 4.14 or later (`libgtk-4-1` on Debian and Ubuntu, `gtk4` on Fedora and Arch Linux). The CLI does not need GTK.
 
 ### Building
 

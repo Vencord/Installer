@@ -26,14 +26,8 @@ jobs:
       - name: Build CLI
         run: make
 
-      - name: Build GUI on glibc 2.31
-        run: |
-          docker run --rm \
-            -v "$PWD:/src:ro" -v "$PWD/build:/src/build" -w /src \
-            -v "$(go env GOROOT):/usr/local/go:ro" \
-            -e VERSION \
-            ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214 \
-            bash .github/scripts/build-linux-gui.sh
+      - name: Build GUI
+        run: make GUI=1
 
       - name: Upload artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -50,7 +44,7 @@ jobs:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: "1.26" # Go 1.27 requires macOS 13.
+          go-version: "1.27"
 
       - id: go-cache-paths
         run: |
@@ -70,7 +64,7 @@ jobs:
             ${{ runner.os }}-go-
 
       - name: Install dependencies
-        run: brew install pkg-config sdl2 create-dmg
+        run: brew install create-dmg
 
       - name: Setup Certificates
         uses: apple-actions/import-codesign-certs@5142e029c445c10ffc7149d172e540235a065466 # v7.0.0
@@ -119,19 +113,12 @@ jobs:
 
       - name: Setup MSYS2
         uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884 # v2.32.0
+        with:
+          path-type: inherit
+          install: make git
 
-      - name: Install Windows dependencies
-        shell: msys2 {0}
-        run: |
-          pacman -S --noconfirm git mingw-w64-x86_64-gcc mingw-w64-x86_64-SDL2 mingw-w64-x86_64-go make
-
-      - name: Install Go dependencies
-        shell: msys2 {0}
-        run: |
-          export GOROOT=/mingw64/lib/go
-          export GOPATH=/mingw64
-          go get -v
-          go install github.com/tc-hib/go-winres@d743268d7ea168077ddd443c4240562d4f5e8c3e  # v0.3.3
+      - name: Install go-winres
+        run: go install github.com/tc-hib/go-winres@d743268d7ea168077ddd443c4240562d4f5e8c3e  # v0.3.3
 
       - name: Build
         shell: msys2 {0}
