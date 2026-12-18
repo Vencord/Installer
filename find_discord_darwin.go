@@ -46,9 +46,9 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 	}
 }
 
-func FindDiscords() []any {
+func FindDiscords() []*DiscordInstall {
 	macDiscordScanDenied = false
-	var discords []any
+	var discords []*DiscordInstall
 	applications := []string{
 		"/Applications",
 		path.Join(os.Getenv("HOME"), "Applications"),

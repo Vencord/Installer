@@ -68,8 +68,8 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 	}
 }
 
-func FindDiscords() []any {
-	var discords []any
+func FindDiscords() []*DiscordInstall {
+	var discords []*DiscordInstall
 
 	appData := os.Getenv("LOCALAPPDATA")
 	if appData == "" {

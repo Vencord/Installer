@@ -137,8 +137,8 @@ func ParseDiscord(p, _ string) *DiscordInstall {
 	}
 }
 
-func FindDiscords() []any {
-	var discords []any
+func FindDiscords() []*DiscordInstall {
+	var discords []*DiscordInstall
 	for _, dir := range DiscordDirs {
 		children, err := os.ReadDir(dir)
 		if err != nil {

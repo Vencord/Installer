@@ -20,7 +20,7 @@ import (
 	"github.com/fatih/color"
 )
 
-var discords []any
+var discords []*DiscordInstall
 var interactive = false
 var ansiSupported = false
 
@@ -344,8 +344,7 @@ func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall,
 
 	if branch == "auto" {
 		for _, b := range []string{"stable", "canary", "ptb"} {
-			for _, discord := range discords {
-				install := discord.(*DiscordInstall)
+			for _, install := range discords {
 				if install.branch == b {
 					return install, nil
 				}
@@ -355,8 +354,7 @@ func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall,
 	}
 
 	if branch != "" {
-		for _, discord := range discords {
-			install := discord.(*DiscordInstall)
+		for _, install := range discords {
 			if install.branch == branch {
 				return install, nil
 			}
@@ -383,7 +381,7 @@ func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall,
 		}
 
 		if idx < len(discords) {
-			selected := discords[idx].(*DiscordInstall)
+			selected := discords[idx]
 			discords = FindDiscords()
 			if refreshed, _ := findMatchingInstall(discords, selected); refreshed != nil {
 				return refreshed, nil
@@ -512,12 +510,12 @@ func runSelect(label string, items []string, allowBack, yesNo, watchUpdate bool)
 	return m.cursor, items[m.cursor], nil
 }
 
-func runDiscordSelect(action string, installs []any, allowBack bool) (int, error) {
+func runDiscordSelect(action string, installs []*DiscordInstall, allowBack bool) (int, error) {
 	buildItems := func(maxItemWidth, maxWidth int) ([]selectItem, bool) {
 		anyTruncated := false
 		out := make([]selectItem, 0, len(installs)+1)
 		for _, d := range installs {
-			item, truncated := formatDiscordSelectItem(d.(*DiscordInstall), maxItemWidth, maxWidth)
+			item, truncated := formatDiscordSelectItem(d, maxItemWidth, maxWidth)
 			if truncated {
 				anyTruncated = true
 			}

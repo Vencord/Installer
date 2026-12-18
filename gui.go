@@ -43,7 +43,7 @@ const (
 )
 
 var (
-	discords        []any
+	discords        []*DiscordInstall
 	radioIdx        int
 	customChoiceIdx int
 
@@ -308,7 +308,7 @@ func hasValidSelection() bool {
 
 func getSelectedDiscord() *DiscordInstall {
 	if radioIdx >= 0 && radioIdx < len(discords) {
-		return discords[radioIdx].(*DiscordInstall)
+		return discords[radioIdx]
 	}
 	return nil
 }
@@ -1113,8 +1113,7 @@ func renderInstallListSection(candidates []any, maxListHeight float32) g.Widget 
 			}, nil}
 		}, nil},
 
-		g.RangeBuilder("Discords", discords, func(i int, v any) g.Widget {
-			d := v.(*DiscordInstall)
+		g.RangeBuilder("Discords", discords, func(i int, d *DiscordInstall) g.Widget {
 			label := branchDisplayName(d.branch)
 
 			items := []alignedRowItem{
