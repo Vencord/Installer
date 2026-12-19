@@ -65,7 +65,10 @@ func (di *DiscordInstall) IsOpenAsar() (retBool bool) {
 
 func (di *DiscordInstall) InstallOpenAsar() error {
 	PreparePatch(di)
+	return di.withQuarantinePreserved(di.replaceWithOpenAsar)
+}
 
+func (di *DiscordInstall) replaceWithOpenAsar() error {
 	asarFile, err := FindAsarFile(di.resourcesPath)
 	if err != nil {
 		return err
@@ -79,7 +82,9 @@ func (di *DiscordInstall) InstallOpenAsar() error {
 	res, err := http.Get(OpenAsarDownloadLink)
 	if err != nil {
 		return err
-	} else if res.StatusCode >= 300 {
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
 		return errors.New("Failed to fetch OpenAsar - " + strconv.Itoa(res.StatusCode) + ": " + res.Status)
 	}
 
@@ -89,6 +94,10 @@ func (di *DiscordInstall) InstallOpenAsar() error {
 	}
 
 	if _, err = io.Copy(outFile, res.Body); err != nil {
+		_ = outFile.Close()
+		return err
+	}
+	if err := outFile.Close(); err != nil {
 		return err
 	}
 
