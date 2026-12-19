@@ -6,12 +6,14 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package cli
 
 import (
 	"errors"
 	"fmt"
 	"strings"
+	"vencordinstaller/installer"
+	"vencordinstaller/log"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/fatih/color"
@@ -28,14 +30,14 @@ type selfUpdateCheckedMsg struct {
 
 func waitForSelfUpdateCmd() tea.Cmd {
 	return func() tea.Msg {
-		<-SelfUpdateCheckDoneChan
-		return selfUpdateCheckedMsg{outdated: IsSelfOutdated}
+		<-installer.SelfUpdateCheckDoneChan
+		return selfUpdateCheckedMsg{outdated: installer.IsSelfOutdated}
 	}
 }
 
 func runProgram(model tea.Model) (tea.Model, error) {
-	Log.Pause()
-	defer Log.Resume()
+	log.Pause()
+	defer log.Resume()
 
 	finalModel, err := tea.NewProgram(model, tea.WithAltScreen()).Run()
 	if err == nil {
@@ -84,7 +86,7 @@ func newSelectModel(
 		allowBack:   allowBack,
 		yesNo:       yesNo,
 		watchUpdate: watchUpdate,
-		outdated:    watchUpdate && IsSelfOutdated,
+		outdated:    watchUpdate && installer.IsSelfOutdated,
 	}
 }
 
@@ -244,7 +246,7 @@ type customLocationModel struct {
 	value    []rune
 	width    int
 	errMsg   string
-	result   *DiscordInstall
+	result   *installer.DiscordInstall
 	done     bool
 	canceled bool
 	wentBack bool
@@ -296,7 +298,7 @@ func (m customLocationModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.errMsg = "Please enter a path to a Discord installation"
 				return m, nil
 			}
-			if di := parseCustomInstall(raw); di != nil {
+			if di := installer.ParseCustomInstall(raw); di != nil {
 				m.result = di
 				m.done = true
 				return m, tea.Quit
@@ -316,7 +318,7 @@ func (m customLocationModel) View() string {
 	maxWidth := max(m.width-1, 20)
 
 	if m.done {
-		return fmt.Sprintf("%s %s\n", styleGreen.Sprint(checkIcon()), styleFaint.Sprint(truncateMiddle(m.result.path, maxWidth-4)))
+		return fmt.Sprintf("%s %s\n", styleGreen.Sprint(checkIcon()), styleFaint.Sprint(truncateMiddle(m.result.Path, maxWidth-4)))
 	}
 
 	label := truncateEnd("Custom Discord Location", maxWidth-14)

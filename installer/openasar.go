@@ -4,7 +4,7 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"bytes"
@@ -14,11 +14,12 @@ import (
 	"os"
 	path "path/filepath"
 	"strconv"
+	"vencordinstaller/log"
 )
 
-const OpenAsarDownloadLink = "https://github.com/GooseMod/OpenAsar/releases/download/nightly/app.asar"
+const openAsarDownloadLink = "https://github.com/GooseMod/OpenAsar/releases/download/nightly/app.asar"
 
-func FindAsarFile(dir string) (*os.File, error) {
+func findAsarFile(dir string) (*os.File, error) {
 	for _, file := range []string{"_app.asar", "app.asar"} {
 		f, err := os.Open(path.Join(dir, file))
 		if err != nil {
@@ -39,20 +40,20 @@ func (di *DiscordInstall) IsOpenAsar() (retBool bool) {
 	}
 
 	defer func() {
-		Log.Debug("Checking if", di.path, "is using OpenAsar:", retBool)
+		log.Debug("Checking if", di.Path, "is using OpenAsar:", retBool)
 		di.isOpenAsar = &retBool
 	}()
 
-	asarFile, err := FindAsarFile(di.resourcesPath)
+	asarFile, err := findAsarFile(di.resourcesPath)
 	if err != nil {
-		Log.Error(err.Error())
+		log.Error(err.Error())
 		return false
 	}
 
 	b, err := io.ReadAll(asarFile)
 	_ = asarFile.Close()
 	if err != nil {
-		Log.Error(err.Error())
+		log.Error(err.Error())
 		return false
 	}
 
@@ -64,12 +65,12 @@ func (di *DiscordInstall) IsOpenAsar() (retBool bool) {
 }
 
 func (di *DiscordInstall) InstallOpenAsar() error {
-	PreparePatch(di)
+	preparePatch(di)
 	return di.withQuarantinePreserved(di.replaceWithOpenAsar)
 }
 
 func (di *DiscordInstall) replaceWithOpenAsar() error {
-	asarFile, err := FindAsarFile(di.resourcesPath)
+	asarFile, err := findAsarFile(di.resourcesPath)
 	if err != nil {
 		return err
 	}
@@ -79,7 +80,7 @@ func (di *DiscordInstall) replaceWithOpenAsar() error {
 		return err
 	}
 
-	res, err := http.Get(OpenAsarDownloadLink)
+	res, err := http.Get(openAsarDownloadLink)
 	if err != nil {
 		return err
 	}
@@ -101,22 +102,22 @@ func (di *DiscordInstall) replaceWithOpenAsar() error {
 		return err
 	}
 
-	di.isOpenAsar = Ptr(true)
+	di.isOpenAsar = new(true)
 	return nil
 }
 
 func (di *DiscordInstall) UninstallOpenAsar() error {
-	PreparePatch(di)
+	preparePatch(di)
 
 	dir := di.resourcesPath
 	// .original is our old name
 	// OpenAsar's updater uses .backup, so we now also use that - .original is deprecated
 	for _, file := range []string{path.Join(dir, "app.asar.backup"), path.Join(dir, "app.asar.original")} {
-		if !ExistsFile(file) {
+		if !existsFile(file) {
 			continue
 		}
 
-		asarFile, err := FindAsarFile(dir)
+		asarFile, err := findAsarFile(dir)
 		if err != nil {
 			return err
 		}
@@ -126,7 +127,7 @@ func (di *DiscordInstall) UninstallOpenAsar() error {
 			return err
 		}
 
-		di.isOpenAsar = Ptr(false)
+		di.isOpenAsar = new(false)
 		return nil
 	}
 

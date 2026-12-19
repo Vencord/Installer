@@ -4,7 +4,7 @@
  * Copyright (c) 2026 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"os"
@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+	"vencordinstaller/log"
 
 	"golang.org/x/sys/windows"
 )
@@ -101,7 +102,7 @@ func (di *DiscordInstall) findRunningInstance() *RunningDiscord {
 		_ = windows.CloseHandle(snapshot)
 	}()
 
-	resolvedPath := resolvePath(di.path)
+	resolvedPath := resolvePath(di.Path)
 	selfPid := uint32(os.Getpid())
 
 	var result RunningDiscord
@@ -121,7 +122,7 @@ func (di *DiscordInstall) findRunningInstance() *RunningDiscord {
 		}
 
 		exePath, pathErr := queryProcessImagePath(handle)
-		if pathErr == nil && (isPathWithinDir(exePath, resolvedPath, true) || isPathWithinDir(exePath, di.path, true)) {
+		if pathErr == nil && (isPathWithinDir(exePath, resolvedPath, true) || isPathWithinDir(exePath, di.Path, true)) {
 			result.pids = append(result.pids, int(pid))
 
 			if result.exe == "" && !isIgnoredHelperBinary(exePath) {
@@ -175,7 +176,7 @@ func killRunningInstance(_ *DiscordInstall, info *RunningDiscord) error {
 }
 
 func launchDetached(_ *DiscordInstall, info *RunningDiscord) error {
-	Log.Info("Relaunching", info.exe, "with args", info.args)
+	log.Info("Relaunching", info.exe, "with args", info.args)
 
 	cmd := exec.Command(info.exe, info.args...)
 	cmd.Dir = path.Dir(info.exe)

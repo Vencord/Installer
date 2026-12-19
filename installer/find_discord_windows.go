@@ -4,7 +4,7 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"errors"
@@ -12,6 +12,7 @@ import (
 	path "path/filepath"
 	"strings"
 	"sync"
+	"vencordinstaller/log"
 )
 
 var windowsNames = map[string]string{
@@ -23,15 +24,15 @@ var windowsNames = map[string]string{
 
 var killLock sync.Mutex
 
-func ParseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
+func parseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
 	return nil
 }
 
-func ParseDiscord(p, branch string) *DiscordInstall {
+func parseDiscord(p, branch string) *DiscordInstall {
 	entries, err := os.ReadDir(p)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			Log.Warn("Error during readdir "+p+":", err)
+			log.Warn("Error during readdir "+p+":", err)
 		}
 		return nil
 	}
@@ -41,7 +42,7 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 	for _, dir := range entries {
 		if dir.IsDir() && strings.HasPrefix(dir.Name(), "app-") {
 			resources := path.Join(p, dir.Name(), "resources")
-			if !ExistsFile(resources) {
+			if !existsFile(resources) {
 				continue
 			}
 			if resources > resourcesPath {
@@ -56,15 +57,15 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 	}
 
 	if branch == "" {
-		branch = GetBranch(p)
+		branch = getBranch(p)
 	}
 
 	return &DiscordInstall{
-		path:          p,
-		branch:        branch,
+		Path:          p,
+		Branch:        branch,
 		resourcesPath: resourcesPath,
-		isPatched:     isPatched,
-		isFlatpak:     false,
+		IsPatched:     isPatched,
+		IsFlatpak:     false,
 	}
 }
 
@@ -73,27 +74,27 @@ func FindDiscords() []*DiscordInstall {
 
 	appData := os.Getenv("LOCALAPPDATA")
 	if appData == "" {
-		Log.Error("%LOCALAPPDATA% is empty???????")
+		log.Error("%LOCALAPPDATA% is empty???????")
 		return discords
 	}
 
 	for branch, dirname := range windowsNames {
 		p := path.Join(appData, dirname)
-		if discord := ParseDiscord(p, branch); discord != nil {
-			Log.Debug("Found Discord install at ", p)
+		if discord := parseDiscord(p, branch); discord != nil {
+			log.Debug("Found Discord install at ", p)
 			discords = append(discords, discord)
 		}
 	}
 	return discords
 }
 
-func PreparePatch(di *DiscordInstall) {
+func preparePatch(di *DiscordInstall) {
 	killLock.Lock()
 	defer killLock.Unlock()
 
 	info := di.findRunningInstance()
 	if info == nil {
-		Log.Debug("No running Discord process found for", di.path)
+		log.Debug("No running Discord process found for", di.Path)
 		return
 	}
 
@@ -101,13 +102,13 @@ func PreparePatch(di *DiscordInstall) {
 		di.relaunchInfo = info
 	}
 
-	Log.Debug("Stopping running Discord instance at", di.path, "pids:", info.pids)
+	log.Debug("Stopping running Discord instance at", di.Path, "pids:", info.pids)
 	if err := killRunningInstance(di, info); err != nil {
-		Log.Warn("Failed to stop Discord:", err)
+		log.Warn("Failed to stop Discord:", err)
 	}
 }
 
-func FixOwnership(_ string) error {
+func fixOwnership(_ string) error {
 	return nil
 }
 
@@ -117,7 +118,7 @@ func CheckScuffedInstall() bool {
 	username := os.Getenv("USERNAME")
 	programData := os.Getenv("PROGRAMDATA")
 	for _, discordName := range windowsNames {
-		if ExistsFile(path.Join(programData, username, discordName)) {
+		if existsFile(path.Join(programData, username, discordName)) {
 			return true
 		}
 	}

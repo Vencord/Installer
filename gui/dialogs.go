@@ -6,12 +6,14 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package gui
 
 import (
 	"os"
 	path "path/filepath"
 	"runtime"
+	"vencordinstaller/installer"
+	"vencordinstaller/log"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -30,7 +32,7 @@ type dialog struct {
 	onConfirm func()
 }
 
-func (a *installer) showDialog(d *dialog, panel ui.Element) {
+func (a *app) showDialog(d *dialog, panel ui.Element) {
 	zoomShortcuts(panel)
 	panel.Label(d.title).Style(
 		s.MaxWidth(640), s.MaxHeight(s.Fill), s.Padding(24, 28), s.Gap(16),
@@ -80,7 +82,7 @@ func fullDiskAccessButton() {
 	}).Style(s.Width(210))
 }
 
-func (a *installer) brokenInstall() {
+func (a *app) brokenInstall() {
 	a.dialog.Set(&dialog{
 		title: "Hold On!",
 		color: yellow,
@@ -94,14 +96,14 @@ func (a *installer) brokenInstall() {
 			button("Take me there!", blue, func() {
 				dir := path.Join(os.Getenv("PROGRAMDATA"), os.Getenv("USERNAME"))
 				if err := mygo.Shell.OpenPath(dir); err != nil {
-					Log.Warn("Failed to open", dir, err)
+					log.Warn("Failed to open", dir, err)
 				}
 			}).Style(s.Width(210))
 		},
 	})
 }
 
-func (a *installer) confirmOpenAsar() {
+func (a *app) confirmOpenAsar() {
 	a.dialog.Set(&dialog{
 		title: "OpenAsar",
 		color: purple,
@@ -116,7 +118,7 @@ func (a *installer) confirmOpenAsar() {
 	})
 }
 
-func (a *installer) postAction(target *DiscordInstall, kind action, removedOpenAsar bool) {
+func (a *app) postAction(target *installer.DiscordInstall, kind action, removedOpenAsar bool) {
 	d := &dialog{color: green}
 	var fallback string
 	switch kind {
@@ -140,11 +142,11 @@ func (a *installer) postAction(target *DiscordInstall, kind action, removedOpenA
 		}
 	}
 
-	name := branchDisplayName(target.branch)
+	name := target.DisplayName()
 	if runtime.GOOS == "windows" {
 		relaunched, err := target.RelaunchKilled()
 		if err != nil {
-			Log.Warn("Failed to relaunch", name+":", err)
+			log.Warn("Failed to relaunch", name+":", err)
 			d.message += "\n\nFailed to automatically relaunch " + name + ": " + err.Error() + "\nPlease start it manually."
 		} else if relaunched {
 			d.message += "\n\n" + name + " has been automatically relaunched."
@@ -166,7 +168,7 @@ func (a *installer) postAction(target *DiscordInstall, kind action, removedOpenA
 	a.dialog.Set(d)
 }
 
-func (a *installer) failure(title, message string, err error) {
+func (a *app) failure(title, message string, err error) {
 	a.dialog.Set(&dialog{
 		title:   title,
 		color:   red,
@@ -175,7 +177,7 @@ func (a *installer) failure(title, message string, err error) {
 	})
 }
 
-func (a *installer) promptUpdate() {
+func (a *app) promptUpdate() {
 	a.dialog.Set(&dialog{
 		title: "Your Installer is outdated!",
 		color: purple,
@@ -188,12 +190,12 @@ func (a *installer) promptUpdate() {
 		cancel:  "Later",
 		onConfirm: func() {
 			if runtime.GOOS == "darwin" {
-				ui.Current().OpenURL(GetInstallerDownloadLink())
+				ui.Current().OpenURL(installer.GetInstallerDownloadLink())
 				return
 			}
-			if err := UpdateSelf(); err != nil {
+			if err := installer.UpdateSelf(); err != nil {
 				a.failure("Failed to update self!", "Please manually download the latest Installer.", err)
-			} else if err := RelaunchSelf(); err != nil {
+			} else if err := installer.RelaunchSelf(); err != nil {
 				a.failure("Failed to restart self!", "Please manually restart the Installer.", err)
 			}
 		},

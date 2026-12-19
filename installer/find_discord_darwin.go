@@ -4,12 +4,13 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"os"
 	path "path/filepath"
 	"strings"
+	"vencordinstaller/log"
 )
 
 var macosNames = map[string]string{
@@ -19,12 +20,12 @@ var macosNames = map[string]string{
 	"dev":    "Discord Development.app",
 }
 
-func ParseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
+func parseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
 	return nil
 }
 
-func ParseDiscord(p, branch string) *DiscordInstall {
-	if !ExistsFile(p) {
+func parseDiscord(p, branch string) *DiscordInstall {
+	if !existsFile(p) {
 		return nil
 	}
 
@@ -34,20 +35,20 @@ func ParseDiscord(p, branch string) *DiscordInstall {
 	}
 
 	if branch == "" {
-		branch = GetBranch(strings.TrimSuffix(p, ".app"))
+		branch = getBranch(strings.TrimSuffix(p, ".app"))
 	}
 
 	return &DiscordInstall{
-		path:          p,
-		branch:        branch,
+		Path:          p,
+		Branch:        branch,
 		resourcesPath: resources,
-		isPatched:     isResourcesFolderPatched(resources),
-		isFlatpak:     false,
+		IsPatched:     isResourcesFolderPatched(resources),
+		IsFlatpak:     false,
 	}
 }
 
 func FindDiscords() []*DiscordInstall {
-	macDiscordScanDenied = false
+	MacDiscordScanDenied = false
 	var discords []*DiscordInstall
 	applications := []string{
 		"/Applications",
@@ -65,10 +66,10 @@ func FindDiscords() []*DiscordInstall {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			if os.IsPermission(err) {
-				macDiscordScanDenied = true
+				MacDiscordScanDenied = true
 			}
 			if !os.IsNotExist(err) {
-				Log.Warn("Failed to list Discord installs:", err)
+				log.Warn("Failed to list Discord installs:", err)
 			}
 		}
 
@@ -79,8 +80,8 @@ func FindDiscords() []*DiscordInstall {
 			}
 
 			p := path.Join(dir, entry.Name(), dirname)
-			if discord := ParseDiscord(p, branch); discord != nil {
-				Log.Debug("Found Discord Install at", p)
+			if discord := parseDiscord(p, branch); discord != nil {
+				log.Debug("Found Discord Install at", p)
 				discords = append(discords, discord)
 				foundInSupport = true
 			}
@@ -92,8 +93,8 @@ func FindDiscords() []*DiscordInstall {
 
 		for _, base := range applications {
 			p := path.Join(base, dirname)
-			if discord := ParseDiscord(p, branch); discord != nil {
-				Log.Debug("Found Discord Install at", p)
+			if discord := parseDiscord(p, branch); discord != nil {
+				log.Debug("Found Discord Install at", p)
 				discords = append(discords, discord)
 			}
 		}
@@ -101,9 +102,9 @@ func FindDiscords() []*DiscordInstall {
 	return discords
 }
 
-func PreparePatch(di *DiscordInstall) {}
+func preparePatch(di *DiscordInstall) {}
 
-func FixOwnership(_ string) error {
+func fixOwnership(_ string) error {
 	return nil
 }
 

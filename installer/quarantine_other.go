@@ -1,6 +1,6 @@
 //go:build !darwin
 
-package main
+package installer
 
 func (di *DiscordInstall) withQuarantinePreserved(patch func() error) error {
 	return patch()

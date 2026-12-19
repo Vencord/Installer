@@ -6,7 +6,7 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package gui
 
 import (
 	"math"
@@ -15,20 +15,21 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"vencordinstaller/installer"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *installer) refresh() *DiscordInstall {
+func (a *app) refresh() *installer.DiscordInstall {
 	previous := a.selected.Peek()
-	installs := FindDiscords()
+	installs := installer.FindDiscords()
 	a.installs.Set(installs)
-	a.scanDenied.Set(macDiscordScanDenied)
+	a.scanDenied.Set(installer.MacDiscordScanDenied)
 	if previous == nil && a.custom.Peek() {
 		return nil
 	}
-	match, _ := findMatchingInstall(installs, previous)
+	match := installer.FindMatchingInstall(installs, previous)
 	if match == nil && len(installs) > 0 {
 		a.selected.Set(installs[0])
 	} else {
@@ -37,7 +38,7 @@ func (a *installer) refresh() *DiscordInstall {
 	return match
 }
 
-func (a *installer) moveSelection(step int) {
+func (a *app) moveSelection(step int) {
 	installs := a.installs.Peek()
 	index := slices.Index(installs, a.selected.Peek())
 	if index == -1 {
@@ -51,7 +52,7 @@ func (a *installer) moveSelection(step int) {
 	}
 }
 
-func (a *installer) installList() {
+func (a *app) installList() {
 	ui.Shortcut(0, ui.KeyUp, func() { a.moveSelection(-1) })
 	ui.Shortcut(0, ui.KeyDown, func() { a.moveSelection(1) })
 
@@ -83,7 +84,7 @@ func (a *installer) installList() {
 	})
 }
 
-func (a *installer) emptyList() {
+func (a *app) emptyList() {
 	if !a.scanDenied.Get() {
 		message := "No Discord installs found. You first need to install Discord."
 		if runtime.GOOS == "linux" {
@@ -95,7 +96,7 @@ func (a *installer) emptyList() {
 		Style(small, s.MarginTop(18))
 }
 
-func (a *installer) radio(install *DiscordInstall, label string) {
+func (a *app) radio(install *installer.DiscordInstall, label string) {
 	radio := ui.RadioBase(a.selected, install).Group().Label(label).Style(s.Gap(5), s.Height(26))
 	radio.Children(func() {
 		ui.Box().Style(
@@ -109,34 +110,34 @@ func (a *installer) radio(install *DiscordInstall, label string) {
 		})
 		ui.Text(label).Style(body, semibold)
 	})
-	ui.Watch(a.selected.Get, func(selected, _ *DiscordInstall) {
+	ui.Watch(a.selected.Get, func(selected, _ *installer.DiscordInstall) {
 		if selected == install {
 			radio.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 		}
 	})
 }
 
-func (a *installer) installRow(d *DiscordInstall) {
+func (a *app) installRow(d *installer.DiscordInstall) {
 	size := ui.Current().Size()
 	badge := s.Of(small, semibold, s.NoShrink(true))
 	ui.Row().Style(
 		s.Gap(10), s.NoShrink(true), s.Wrap(func() bool { return size.Get().Width < 640 }),
 	).Children(func() {
-		a.radio(d, branchDisplayName(d.branch))
-		if d.isPatched {
+		a.radio(d, d.DisplayName())
+		if d.IsPatched {
 			ui.Text("[Vencord Installed]").Style(badge, s.TextColor(green))
 		}
 		if d.IsOpenAsar() {
 			ui.Text("[OpenAsar]").Style(badge, s.TextColor(aqua))
 		}
-		if d.isFlatpak {
+		if d.IsFlatpak {
 			ui.Text("[Flatpak]").Style(badge, s.TextColor(blue))
 		}
-		ui.Text(d.path).Style(body, s.TextColor(grey1), s.SingleLine(true)).TooltipTruncated()
+		ui.Text(d.Path).Style(body, s.TextColor(grey1), s.SingleLine(true)).TooltipTruncated()
 	})
 }
 
-func (a *installer) customInput() {
+func (a *app) customInput() {
 	matches := ui.NewSignalFunc([]string(nil), slices.Equal[[]string])
 	var directory string
 	var entries []os.DirEntry

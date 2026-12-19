@@ -1,6 +1,6 @@
-//go:build !windows
+//go:build cli && !windows
 
-package main
+package cli
 
 import (
 	"os"
@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func IsDoubleClickRun() bool {
+func isDoubleClickRun() bool {
 	return false
 }
 

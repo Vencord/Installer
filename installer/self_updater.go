@@ -4,7 +4,7 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"errors"
@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"time"
 	"vencordinstaller/buildinfo"
+	"vencordinstaller/log"
 )
 
 var IsSelfOutdated = false
@@ -24,22 +25,22 @@ var SelfUpdateCheckDoneChan = make(chan bool, 1)
 func init() {
 	//goland:noinspection GoBoolExpressions
 	if buildinfo.InstallerTag == buildinfo.VersionUnknown {
-		Log.Debug("Disabling self updater as this is not a release build")
+		log.Debug("Disabling self updater as this is not a release build")
 		return
 	}
 
-	go DeleteOldExecutable()
+	go deleteOldExecutable()
 
 	go func() {
-		Log.Debug("Checking for Installer Updates...")
+		log.Debug("Checking for Installer Updates...")
 
-		res, err := GetGithubRelease(InstallerReleaseUrl, InstallerReleaseUrlFallback)
+		res, err := getGithubRelease(installerReleaseUrl, installerReleaseUrlFallback)
 		if err != nil {
-			Log.Warn("Failed to check for self updates:", err)
+			log.Warn("Failed to check for self updates:", err)
 			SelfUpdateCheckDoneChan <- false
 		} else {
 			IsSelfOutdated = res.TagName != buildinfo.InstallerTag
-			Log.Debug("Is self outdated?", IsSelfOutdated)
+			log.Debug("Is self outdated?", IsSelfOutdated)
 			SelfUpdateCheckDoneChan <- true
 		}
 	}()
@@ -49,12 +50,12 @@ func GetInstallerDownloadLink() string {
 	const BaseUrl = "https://github.com/Vencord/Installer/releases/latest/download/"
 	switch runtime.GOOS {
 	case "windows":
-		filename := Ternary(buildinfo.UiType == buildinfo.UiTypeCli, "VencordInstallerCli.exe", "VencordInstaller.exe")
+		filename := ternary(buildinfo.UiType == buildinfo.UiTypeCli, "VencordInstallerCli.exe", "VencordInstaller.exe")
 		return BaseUrl + filename
 	case "darwin":
 		return BaseUrl + "VencordInstaller.dmg"
 	case "linux":
-		filename := Ternary(buildinfo.UiType == buildinfo.UiTypeCli, "VencordInstallerCli-linux", "VencordInstaller-linux")
+		filename := ternary(buildinfo.UiType == buildinfo.UiTypeCli, "VencordInstallerCli-linux", "VencordInstaller-linux")
 		return BaseUrl + filename
 	default:
 		return ""
@@ -76,7 +77,7 @@ func UpdateSelf() error {
 		return errors.New("Failed to get installer download link")
 	}
 
-	Log.Debug("Updating self from", url)
+	log.Debug("Updating self from", url)
 
 	ownExePath, err := os.Executable()
 	if err != nil {
@@ -124,7 +125,7 @@ func UpdateSelf() error {
 	return nil
 }
 
-func DeleteOldExecutable() {
+func deleteOldExecutable() {
 	ownExePath, err := os.Executable()
 	if err != nil {
 		return
@@ -137,7 +138,7 @@ func DeleteOldExecutable() {
 			break
 		}
 
-		Log.Warn("Failed to remove old executable. Retrying in 1 second.", err)
+		log.Warn("Failed to remove old executable. Retrying in 1 second.", err)
 		time.Sleep(1 * time.Second)
 	}
 }
@@ -153,7 +154,7 @@ func RelaunchSelf() error {
 		argv = []string{}
 	}
 
-	Log.Debug("Restarting self with exe", os.Args[0], "and args", argv)
+	log.Debug("Restarting self with exe", os.Args[0], "and args", argv)
 
 	proc, err := os.StartProcess(os.Args[0], argv, attr)
 	if err != nil {

@@ -4,7 +4,7 @@
  * Copyright (c) 2026 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"errors"

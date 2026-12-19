@@ -6,13 +6,15 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package gui
 
 import (
 	"fmt"
 	"math"
 	"slices"
 	"vencordinstaller/buildinfo"
+	"vencordinstaller/installer"
+	"vencordinstaller/log"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -26,9 +28,9 @@ const (
 	supportURL    = "https://vencord.dev/support"
 )
 
-type installer struct {
-	installs   *ui.Signal[[]*DiscordInstall]
-	selected   *ui.Signal[*DiscordInstall]
+type app struct {
+	installs   *ui.Signal[[]*installer.DiscordInstall]
+	selected   *ui.Signal[*installer.DiscordInstall]
 	custom     *ui.Signal[bool]
 	location   *ui.Signal[string]
 	scanDenied *ui.Signal[bool]
@@ -46,18 +48,14 @@ type releaseInfo struct {
 	installed string
 }
 
-func init() {
-	LogLevel = LevelDebug
-}
-
-func main() {
-	Log.FatalIfErr(ui.RegisterFont(interRegularBytes, "Inter"))
-	Log.FatalIfErr(ui.RegisterFont(interSemiBoldBytes, "Inter"))
+func Run() {
+	log.FatalIfErr(ui.RegisterFont(interRegularBytes, "Inter"))
+	log.FatalIfErr(ui.RegisterFont(interSemiBoldBytes, "Inter"))
 	mygo.App.SetName(windowTitle)
 	mygo.App.WhenReady(func() {
-		a := &installer{
-			installs:     ui.NewSignalFunc([]*DiscordInstall(nil), slices.Equal[[]*DiscordInstall]),
-			selected:     ui.NewSignal[*DiscordInstall](nil),
+		a := &app{
+			installs:     ui.NewSignalFunc([]*installer.DiscordInstall(nil), slices.Equal[[]*installer.DiscordInstall]),
+			selected:     ui.NewSignal[*installer.DiscordInstall](nil),
 			custom:       ui.NewSignal(false),
 			location:     ui.NewSignal(""),
 			scanDenied:   ui.NewSignal(false),
@@ -77,7 +75,7 @@ func main() {
 			Content:         ui.View(a.view),
 		})
 		if err := win.SetIcon(iconBytes); err != nil {
-			Log.Warn("Failed to set application icon", err)
+			log.Warn("Failed to set application icon", err)
 		}
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if a.activeAction.Peek() != idle {
@@ -85,17 +83,17 @@ func main() {
 			}
 		})
 	})
-	Log.FatalIfErr(mygo.App.Run())
+	log.FatalIfErr(mygo.App.Run())
 }
 
-func (a *installer) view() {
+func (a *app) view() {
 	c := ui.Current()
 	applyTheme(c)
-	a.waitForRelease(InitGithubDownloader())
-	if buildinfo.InstallerTag != buildinfo.VersionUnknown && FilesDirErr == nil {
+	a.waitForRelease(installer.InitGithubDownloader())
+	if buildinfo.InstallerTag != buildinfo.VersionUnknown && installer.FilesDirErr == nil {
 		updatePending := ui.NewSignal(false)
 		go func() {
-			if <-SelfUpdateCheckDoneChan && CanUpdateSelf() {
+			if <-installer.SelfUpdateCheckDoneChan && installer.CanUpdateSelf() {
 				c.Post(func() { updatePending.Set(true) })
 			}
 		}()
@@ -125,9 +123,9 @@ func (a *installer) view() {
 		top.Children(func() {
 			a.header()
 			ui.Show(func() bool { return a.release.Get().failed }, a.githubError)
-			if FilesDirErr != nil {
+			if installer.FilesDirErr != nil {
 				callout("Failed to initialize Vencord data directory",
-					"Error: Failed to create "+FilesDirErr.Error()+"\nResolve this error, then restart Vencord Installer.",
+					"Error: Failed to create "+installer.FilesDirErr.Error()+"\nResolve this error, then restart Vencord Installer.",
 					red, bgRed, nil)
 				return
 			}
@@ -137,7 +135,7 @@ func (a *installer) view() {
 					"If you downloaded from any other source, delete / uninstall everything immediately, run a malware scan, and change your Discord password.",
 				yellow, bgYellow, nil)
 		})
-		if FilesDirErr != nil {
+		if installer.FilesDirErr != nil {
 			return
 		}
 
@@ -158,36 +156,36 @@ func (a *installer) view() {
 	ui.DialogFor(a.dialog, a.showDialog)
 }
 
-func (a *installer) waitForRelease(done <-chan bool) {
+func (a *app) waitForRelease(done <-chan bool) {
 	c := ui.Current()
 	go func() {
 		ok := <-done
 		info := releaseInfo{
 			ready:     true,
 			failed:    !ok,
-			latest:    LatestHash,
-			installed: InstalledHash,
+			latest:    installer.LatestHash,
+			installed: installer.InstalledHash,
 		}
 		c.Post(func() { a.release.Set(info) })
 	}()
 }
 
-func (a *installer) githubError() {
+func (a *app) githubError() {
 	callout("Failed to fetch release info from GitHub",
 		"Vencord build downloads are currently unavailable.", red, bgRed, func() {
 			supportLink(supportURL, true)
 			button("Retry", red, func() {
 				a.release.Set(releaseInfo{})
-				a.waitForRelease(FetchGithubRelease())
+				a.waitForRelease(installer.FetchGithubRelease())
 			}).Style(small, s.Width(115), s.Height(34)).Tooltip("Retry fetching release info from GitHub")
 		})
 }
 
-func (a *installer) header() {
+func (a *app) header() {
 	ui.Row().Style(s.Gap(16), s.NoShrink(true)).Children(func() {
 		icon, err := ui.DecodeBitmapScaled(iconBytes, 256)
 		if err != nil {
-			Log.Warn("Failed to load application icon", err)
+			log.Warn("Failed to load application icon", err)
 		} else {
 			ui.Image(icon).Style(s.Width(60), s.Height(60), s.NoShrink(true))
 		}
@@ -225,11 +223,11 @@ func metadata(info releaseInfo) {
 	}
 
 	hasLatest := info.latest != "" && info.latest != "Unknown"
-	if (hasTag || hasHash) && (IsDevInstall || !info.ready || info.failed || hasLatest) {
+	if (hasTag || hasHash) && (installer.IsDevInstall || !info.ready || info.failed || hasLatest) {
 		divider()
 	}
 	switch {
-	case IsDevInstall:
+	case installer.IsDevInstall:
 		ui.Text("Dev Install").Style(semibold, s.TextColor(yellow))
 	case info.failed:
 		ui.Text("Offline / Release fetch failed").Style(semibold, s.TextColor(red))
@@ -305,6 +303,10 @@ func wheelZoom(event ui.ScrollEvent) bool {
 	if event.Mods&(ui.Ctrl|ui.Cmd) == 0 || event.Mods&ui.Alt != 0 || event.DY == 0 {
 		return false
 	}
-	zoomBy(Ternary(event.DY < 0, 1, -1))
+	if event.DY < 0 {
+		zoomBy(1)
+	} else {
+		zoomBy(-1)
+	}
 	return true
 }

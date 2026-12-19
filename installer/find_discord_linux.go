@@ -4,7 +4,7 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"errors"
@@ -12,13 +12,34 @@ import (
 	"os"
 	"os/user"
 	path "path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"vencordinstaller/log"
 )
 
+var linuxDiscordNames = []string{
+	"Discord",
+	"DiscordPTB",
+	"DiscordCanary",
+	"DiscordDevelopment",
+	"discord",
+	"discordptb",
+	"discordcanary",
+	"discorddevelopment",
+	"discord-ptb",
+	"discord-canary",
+	"discord-development",
+	// Flatpak
+	"com.discordapp.Discord",
+	"com.discordapp.DiscordPTB",
+	"com.discordapp.DiscordCanary",
+	"com.discordapp.DiscordDevelopment",
+}
+
 var (
-	Home        string
-	DiscordDirs []string
+	home        string
+	discordDirs []string
 )
 
 func init() {
@@ -36,37 +57,37 @@ func init() {
 			panic("VencordInstaller must not be run as the root user. Please rerun as normal user. Use sudo or doas to run as root.")
 		}
 
-		Log.Debug("VencordInstaller was run with root privileges, actual user is", sudoUser)
-		Log.Debug("Looking up HOME of", sudoUser)
+		log.Debug("VencordInstaller was run with root privileges, actual user is", sudoUser)
+		log.Debug("Looking up HOME of", sudoUser)
 
 		u, err := user.Lookup(sudoUser)
 		if err != nil {
-			Log.Warn("Failed to lookup HOME", err)
+			log.Warn("Failed to lookup HOME", err)
 		} else {
-			Log.Debug("Actual HOME is", u.HomeDir)
+			log.Debug("Actual HOME is", u.HomeDir)
 			_ = os.Setenv("HOME", u.HomeDir)
 		}
 	} else if os.Getuid() == 0 {
 		panic("VencordInstaller was run as root but neither SUDO_USER nor DOAS_USER are set. Please rerun me as a normal user, with sudo/doas, or manually set SUDO_USER to your username")
 	}
-	Home = os.Getenv("HOME")
+	home = os.Getenv("HOME")
 
-	DiscordDirs = []string{
+	discordDirs = []string{
 		"/usr/share",
 		"/usr/lib64",
 		"/opt",
-		path.Join(Home, ".local/share"),
-		path.Join(Home, ".dvm"),
+		path.Join(home, ".local/share"),
+		path.Join(home, ".dvm"),
 		"/var/lib/flatpak/app",
-		path.Join(Home, "/.local/share/flatpak/app"),
+		path.Join(home, "/.local/share/flatpak/app"),
 	}
 }
 
-func ParseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
+func parseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
 	entries, err := os.ReadDir(p)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			Log.Warn("Error during readdir "+p+":", err)
+			log.Warn("Error during readdir "+p+":", err)
 		}
 		return nil
 	}
@@ -76,7 +97,7 @@ func ParseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
 	for _, dir := range entries {
 		if dir.IsDir() && strings.HasPrefix(dir.Name(), "app-") {
 			resources := path.Join(p, dir.Name(), "resources")
-			if !ExistsFile(resources) {
+			if !existsFile(resources) {
 				continue
 			}
 
@@ -92,19 +113,19 @@ func ParseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
 	}
 
 	if branch == "" {
-		branch = GetBranch(p)
+		branch = getBranch(p)
 	}
 
 	return &DiscordInstall{
-		path:          p,
-		branch:        branch,
+		Path:          p,
+		Branch:        branch,
 		resourcesPath: resourcesPath,
-		isPatched:     isPatched,
-		isFlatpak:     isFlatpak,
+		IsPatched:     isPatched,
+		IsFlatpak:     isFlatpak,
 	}
 }
 
-func ParseDiscord(p, _ string) *DiscordInstall {
+func parseDiscord(p, _ string) *DiscordInstall {
 	name := path.Base(p)
 
 	needsFlatpakResolve := strings.Contains(p, "/flatpak/") && !strings.Contains(p, "/current/active/files/")
@@ -127,62 +148,62 @@ func ParseDiscord(p, _ string) *DiscordInstall {
 	if isResourcesFolderValid(resources) {
 		isPatched = isResourcesFolderPatched(resources)
 	} else {
-		// Log.Warn("Tried to parse invalid Location:", p)
+		// log.Warn("Tried to parse invalid Location:", p)
 		return nil
 	}
 
 	return &DiscordInstall{
-		path:          p,
-		branch:        GetBranch(name),
+		Path:          p,
+		Branch:        getBranch(name),
 		resourcesPath: resources,
-		isPatched:     isPatched,
-		isFlatpak:     needsFlatpakResolve,
+		IsPatched:     isPatched,
+		IsFlatpak:     needsFlatpakResolve,
 	}
 }
 
 func FindDiscords() []*DiscordInstall {
 	var discords []*DiscordInstall
-	for _, dir := range DiscordDirs {
+	for _, dir := range discordDirs {
 		children, err := os.ReadDir(dir)
 		if err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
-				Log.Warn("Error during readdir "+dir+":", err)
+				log.Warn("Error during readdir "+dir+":", err)
 			}
 			continue
 		}
 
 		for _, child := range children {
 			name := child.Name()
-			if !child.IsDir() || !SliceContains(LinuxDiscordNames, name) {
+			if !child.IsDir() || !slices.Contains(linuxDiscordNames, name) {
 				continue
 			}
 
 			discordDir := path.Join(dir, name)
-			if discord := ParseDiscord(discordDir, ""); discord != nil {
-				Log.Debug("Found Discord install at ", discordDir)
+			if discord := parseDiscord(discordDir, ""); discord != nil {
+				log.Debug("Found Discord install at ", discordDir)
 				discords = append(discords, discord)
 			}
 		}
 	}
 
 	for _, name := range []string{"discord", "discordcanary", "discordptb"} {
-		discordDir := path.Join(Home, ".config", name)
-		if !ExistsFile(discordDir) {
+		discordDir := path.Join(home, ".config", name)
+		if !existsFile(discordDir) {
 			continue
 		}
-		if discord := ParseDiscordNew(discordDir, GetBranch(name), false); discord != nil {
-			Log.Debug("Found Discord install at ", discordDir)
+		if discord := parseDiscordNew(discordDir, getBranch(name), false); discord != nil {
+			log.Debug("Found Discord install at ", discordDir)
 			discords = append(discords, discord)
 		}
 	}
 
 	for _, name := range []string{"Discord", "DiscordCanary", "DiscordPTB"} {
-		discordDir := path.Join(Home, ".var/app", "com.discordapp."+name, "config/discord")
-		if !ExistsFile(discordDir) {
+		discordDir := path.Join(home, ".var/app", "com.discordapp."+name, "config/discord")
+		if !existsFile(discordDir) {
 			continue
 		}
-		if discord := ParseDiscordNew(discordDir, GetBranch(name), true); discord != nil {
-			Log.Debug("Found Discord install at ", discordDir)
+		if discord := parseDiscordNew(discordDir, getBranch(name), true); discord != nil {
+			log.Debug("Found Discord install at ", discordDir)
 			discords = append(discords, discord)
 		}
 	}
@@ -190,28 +211,28 @@ func FindDiscords() []*DiscordInstall {
 	return discords
 }
 
-func PreparePatch(di *DiscordInstall) {}
+func preparePatch(di *DiscordInstall) {}
 
-// FixOwnership fixes file ownership on Linux
-func FixOwnership(p string) error {
+// fixOwnership fixes file ownership on Linux
+func fixOwnership(p string) error {
 	if os.Geteuid() != 0 {
 		return nil
 	}
 
-	Log.Debug("Fixing Ownership of", p)
+	log.Debug("Fixing Ownership of", p)
 
 	sudoUser := os.Getenv("SUDO_USER")
 	if sudoUser == "" {
 		panic("SUDO_USER was empty. This point should never be reached")
 	}
 
-	Log.Debug("Looking up User", sudoUser)
+	log.Debug("Looking up User", sudoUser)
 	u, err := user.Lookup(sudoUser)
 	if err != nil {
-		Log.Error("Lookup failed:", err)
+		log.Error("Lookup failed:", err)
 		return err
 	}
-	Log.Debug("Lookup successful, Uid", u.Uid, "Gid", u.Gid)
+	log.Debug("Lookup successful, Uid", u.Uid, "Gid", u.Gid)
 	// This conversion is safe because of the GOOS guard above
 	uid, _ := strconv.Atoi(u.Uid)
 	gid, _ := strconv.Atoi(u.Gid)
@@ -219,13 +240,13 @@ func FixOwnership(p string) error {
 	err = path.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
 		if err == nil {
 			err = os.Chown(path, uid, gid)
-			Log.Debug("chown", u.Uid+":"+u.Gid, path+":", Ternary(err == nil, "Success!", "Failed"))
+			log.Debug("chown", u.Uid+":"+u.Gid, path+":", ternary(err == nil, "Success!", "Failed"))
 		}
 		return err
 	})
 
 	if err != nil {
-		Log.Error("Failed to fix ownership:", err)
+		log.Error("Failed to fix ownership:", err)
 	}
 	return err
 }

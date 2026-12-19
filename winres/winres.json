@@ -2,7 +2,7 @@
   "RT_GROUP_ICON": {
     "APP": {
       "0000": [
-        "icon.png"
+        "../gui/icon.png"
       ]
     }
   },

@@ -4,7 +4,7 @@
  * Copyright (c) 2026 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"bytes"
@@ -16,6 +16,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"vencordinstaller/log"
 )
 
 func readCmdline(procDir string) []string {
@@ -80,10 +81,10 @@ func (di *DiscordInstall) findRunningInstance() *RunningDiscord {
 	}
 
 	selfPid := os.Getpid()
-	resolvedPath := resolvePath(di.path)
+	resolvedPath := resolvePath(di.Path)
 	flatpakID := ""
-	if di.isFlatpak {
-		flatpakID = getFlatpakAppId(di.path)
+	if di.IsFlatpak {
+		flatpakID = getFlatpakAppId(di.Path)
 		if flatpakID == "" {
 			return nil
 		}
@@ -107,7 +108,7 @@ func (di *DiscordInstall) findRunningInstance() *RunningDiscord {
 			continue
 		}
 
-		if di.isFlatpak {
+		if di.IsFlatpak {
 			if readFlatpakID(procDir) != flatpakID {
 				continue
 			}
@@ -143,7 +144,7 @@ func (di *DiscordInstall) findRunningInstance() *RunningDiscord {
 		}
 		exe = strings.TrimSuffix(exe, " (deleted)")
 
-		if !isPathWithinDir(exe, resolvedPath, false) && !isPathWithinDir(exe, di.path, false) {
+		if !isPathWithinDir(exe, resolvedPath, false) && !isPathWithinDir(exe, di.Path, false) {
 			continue
 		}
 		if isIgnoredHelperBinary(exe) || isElectronHelperArgv(cmdline[1:]) {
@@ -183,10 +184,10 @@ func launchDetached(_ *DiscordInstall, info *RunningDiscord) error {
 	var cmd *exec.Cmd
 	if info.flatpak != "" {
 		args := append([]string{"run", info.flatpak}, info.args...)
-		Log.Info("Relaunching Flatpak", info.flatpak, "with args", info.args)
+		log.Info("Relaunching Flatpak", info.flatpak, "with args", info.args)
 		cmd = exec.Command("flatpak", args...)
 	} else {
-		Log.Info("Relaunching", info.exe, "with args", info.args)
+		log.Info("Relaunching", info.exe, "with args", info.args)
 		cmd = exec.Command(info.exe, info.args...)
 		cmd.Dir = path.Dir(info.exe)
 	}

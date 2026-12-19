@@ -6,13 +6,14 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package gui
 
 import (
 	"errors"
 	"os"
 	"runtime"
 	"strings"
+	"vencordinstaller/installer"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -28,11 +29,11 @@ const (
 	openAsar
 )
 
-func (a *installer) busy() bool {
+func (a *app) busy() bool {
 	return a.activeAction.Get() != idle
 }
 
-func (a *installer) actions() {
+func (a *app) actions() {
 	size := ui.Current().Size()
 	columns := func() s.TrackList {
 		width := size.Get().Width
@@ -81,19 +82,22 @@ func (a *installer) actions() {
 			if selected != nil && selected.IsOpenAsar() {
 				add(openAsar, "Uninstall OpenAsar", red, disabled, "Restore Discord's original app.asar")
 			} else {
-				label := Ternary(selected == nil, "(Un-)Install OpenAsar", "Install OpenAsar")
+				label := "Install OpenAsar"
+				if selected == nil {
+					label = "(Un-)Install OpenAsar"
+				}
 				add(openAsar, label, aqua, disabled, "Install OpenAsar for faster startup & performance")
 			}
 		})
 	})
 }
 
-func (a *installer) chosenInstall() *DiscordInstall {
+func (a *app) chosenInstall() *installer.DiscordInstall {
 	if a.selected.Peek() != nil {
 		return a.refresh()
 	}
 
-	if d := parseCustomInstall(a.location.Peek()); d != nil {
+	if d := installer.ParseCustomInstall(a.location.Peek()); d != nil {
 		return d
 	}
 	a.dialog.Set(&dialog{
@@ -104,12 +108,12 @@ func (a *installer) chosenInstall() *DiscordInstall {
 	return nil
 }
 
-func (a *installer) perform(kind action) {
+func (a *app) perform(kind action) {
 	choice := a.chosenInstall()
 	if choice == nil {
 		return
 	}
-	if (kind == install || kind == repair) && CheckScuffedInstall() {
+	if (kind == install || kind == repair) && installer.CheckScuffedInstall() {
 		a.brokenInstall()
 		return
 	}
@@ -124,13 +128,13 @@ func (a *installer) perform(kind action) {
 	c := ui.Current()
 	a.activeAction.Set(kind)
 	go func() {
-		verb, err := target.runAction(kind, removeOpenAsar)
+		verb, err := runAction(&target, kind, removeOpenAsar)
 		c.Post(func() {
 			a.activeAction.Set(idle)
 			a.refresh()
 			if kind == install || kind == repair {
 				info := a.release.Peek()
-				info.installed = InstalledHash
+				info.installed = installer.InstalledHash
 				a.release.Set(info)
 			}
 			if err != nil {
@@ -142,17 +146,17 @@ func (a *installer) perform(kind action) {
 	}()
 }
 
-func (target *DiscordInstall) runAction(kind action, removeOpenAsar bool) (string, error) {
+func runAction(target *installer.DiscordInstall, kind action, removeOpenAsar bool) (string, error) {
 	switch kind {
 	case repair:
-		if err := downloadBuilds(); err != nil {
+		if err := installer.DownloadBuilds(); err != nil {
 			return "repair", err
 		}
-		return "patch", target.patch()
+		return "patch", target.Patch()
 	case install:
-		return "patch", target.patch()
+		return "patch", target.Patch()
 	case uninstall:
-		return "unpatch", target.unpatch()
+		return "unpatch", target.Unpatch()
 	case openAsar:
 		if removeOpenAsar {
 			return "uninstall OpenAsar from", target.UninstallOpenAsar()
@@ -163,8 +167,8 @@ func (target *DiscordInstall) runAction(kind action, removeOpenAsar bool) (strin
 	}
 }
 
-func (a *installer) actionError(verb string, err error) {
-	if _, ok := err.(downloadError); ok {
+func (a *app) actionError(verb string, err error) {
+	if _, ok := err.(installer.DownloadError); ok {
 		a.dialog.Set(&dialog{
 			title:   "Failed to install the latest Vencord builds from GitHub",
 			color:   red,

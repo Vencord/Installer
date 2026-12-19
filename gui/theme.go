@@ -6,7 +6,7 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package gui
 
 import (
 	_ "embed"
@@ -21,7 +21,7 @@ var interRegularBytes []byte
 //go:embed fonts/Inter-SemiBold.ttf
 var interSemiBoldBytes []byte
 
-//go:embed winres/icon.png
+//go:embed icon.png
 var iconBytes []byte
 
 // Gruvbox Material Dark, matching vencord.dev.

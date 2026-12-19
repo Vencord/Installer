@@ -6,7 +6,7 @@
  * Copyright (c) 2023 Vendicated and Vencord contributors
  */
 
-package main
+package cli
 
 import (
 	"errors"
@@ -14,13 +14,16 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"vencordinstaller/buildinfo"
+	"vencordinstaller/installer"
+	"vencordinstaller/log"
 
 	"github.com/fatih/color"
 )
 
-var discords []*DiscordInstall
+var discords []*installer.DiscordInstall
 var interactive = false
 var ansiSupported = false
 
@@ -65,11 +68,11 @@ func isValidBranch(branch string) bool {
 }
 
 func die(msg string) {
-	Log.Error(msg)
+	log.Error(msg)
 	exitFailure()
 }
 
-func main() {
+func Run() {
 	ansiSupported = initAnsiColor()
 
 	// Used by log.go init func
@@ -103,14 +106,14 @@ func main() {
 		return
 	}
 
-	githubDone := InitGithubDownloader()
+	githubDone := installer.InitGithubDownloader()
 
 	if *updateSelfFlag {
-		if !<-SelfUpdateCheckDoneChan {
+		if !<-installer.SelfUpdateCheckDoneChan {
 			die("Can't update self because checking for updates failed")
 		}
-		if err := UpdateSelf(); err != nil {
-			Log.Error("Failed to update self:", err)
+		if err := installer.UpdateSelf(); err != nil {
+			log.Error("Failed to update self:", err)
 			exitFailure()
 		}
 		exitSuccess()
@@ -126,15 +129,19 @@ func main() {
 
 	if *installFlag || *updateFlag {
 		if !<-githubDone {
-			die("Not " + Ternary(*installFlag, "installing", "updating") + " as fetching release data failed. If this issue persists, see https://vencord.dev/support")
+			verb := "updating"
+			if *installFlag {
+				verb = "installing"
+			}
+			die("Not " + verb + " as fetching release data failed. If this issue persists, see https://vencord.dev/support")
 		}
 	}
 
 	install, uninstall, update, installOpenAsar, uninstallOpenAsar := *installFlag, *uninstallFlag, *updateFlag, *installOpenAsarFlag, *uninstallOpenAsarFlag
 	switches := []*bool{&install, &update, &uninstall, &installOpenAsar, &uninstallOpenAsar}
-	var discord *DiscordInstall
+	var discord *installer.DiscordInstall
 
-	if !SliceContainsFunc(switches, func(b *bool) bool { return *b }) {
+	if !slices.ContainsFunc(switches, func(b *bool) bool { return *b }) {
 		interactive = true
 
 		choices := []string{
@@ -161,14 +168,14 @@ func main() {
 			case "Quit":
 				return
 			case "Update Vencord Installer":
-				if err := UpdateSelf(); err != nil {
-					Log.Error("Failed to update self:", err)
+				if err := installer.UpdateSelf(); err != nil {
+					log.Error("Failed to update self:", err)
 					exitFailure()
 				}
 				exitSuccess()
 			}
 
-			*switches[SliceIndex(choices, choice)] = true
+			*switches[slices.Index(choices, choice)] = true
 
 			action := "patch"
 			if uninstall {
@@ -195,23 +202,23 @@ func main() {
 			discord, err = promptDiscord("patch", *locationFlag, *branchFlag, false)
 			handlePromptError(err)
 		}
-		errSilent = discord.patch()
+		errSilent = discord.Patch()
 	} else if uninstall {
 		if discord == nil {
 			discord, err = promptDiscord("unpatch", *locationFlag, *branchFlag, false)
 			handlePromptError(err)
 		}
-		errSilent = discord.unpatch()
+		errSilent = discord.Unpatch()
 	} else if update {
 		if discord == nil {
 			discord, err = promptDiscord("repair", *locationFlag, *branchFlag, false)
 			handlePromptError(err)
 		}
-		Log.Info("Downloading latest Vencord files...")
-		err = installLatestBuilds()
+		log.Info("Downloading latest Vencord files...")
+		err = installer.InstallLatestBuilds()
 		if err == nil {
-			Log.Info("Done!")
-			errSilent = discord.patch()
+			log.Info("Done!")
+			errSilent = discord.Patch()
 		}
 	} else if installOpenAsar {
 		if discord == nil {
@@ -239,7 +246,7 @@ func main() {
 		if discord != nil {
 			discord.ClearPendingRelaunch()
 		}
-		Log.Error(err)
+		log.Error(err)
 		exitFailure()
 	}
 	if errSilent != nil {
@@ -250,7 +257,7 @@ func main() {
 	}
 
 	if discord != nil {
-		handleCliPostPatchRelaunch(discord, interactive || (*locationFlag == "" && *branchFlag == ""))
+		handlePostPatchRelaunch(discord, interactive || (*locationFlag == "" && *branchFlag == ""))
 	}
 
 	exitSuccess()
@@ -264,15 +271,15 @@ func isStdinTerminal() bool {
 	return info.Mode()&os.ModeCharDevice != 0
 }
 
-func handleCliPostPatchRelaunch(di *DiscordInstall, canPrompt bool) {
-	name := branchDisplayName(di.branch)
+func handlePostPatchRelaunch(di *installer.DiscordInstall, canPrompt bool) {
+	name := di.DisplayName()
 
 	if runtime.GOOS == "windows" {
 		relaunched, err := di.RelaunchKilled()
 		if err != nil {
-			Log.Warn("Failed to relaunch", name+":", err)
+			log.Warn("Failed to relaunch", name+":", err)
 		} else if relaunched {
-			Log.Info("Relaunched", name)
+			log.Info("Relaunched", name)
 		}
 		return
 	}
@@ -296,15 +303,15 @@ func handleCliPostPatchRelaunch(di *DiscordInstall, canPrompt bool) {
 	handlePromptError(err)
 
 	if choice == "Yes" {
-		Log.Info("Relaunching", name+"...")
+		log.Info("Relaunching", name+"...")
 		if err := di.Relaunch(running); err != nil {
-			Log.Warn("Failed to relaunch", name+":", err)
+			log.Warn("Failed to relaunch", name+":", err)
 		}
 	}
 }
 
 func exit(status int) {
-	if runtime.GOOS == "windows" && IsDoubleClickRun() && interactive {
+	if runtime.GOOS == "windows" && isDoubleClickRun() && interactive {
 		fmt.Print("Press Enter to exit")
 		var b byte
 		_, _ = fmt.Scanf("%v", &b)
@@ -335,16 +342,16 @@ func handlePromptError(err error) {
 		exit(0)
 	}
 
-	Log.FatalIfErr(err)
+	log.FatalIfErr(err)
 }
 
-func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall, error) {
-	discords = FindDiscords()
+func promptDiscord(action, dir, branch string, allowBack bool) (*installer.DiscordInstall, error) {
+	discords = installer.FindDiscords()
 
 	if branch == "auto" {
 		for _, b := range []string{"stable", "canary", "ptb"} {
 			for _, install := range discords {
-				if install.branch == b {
+				if install.Branch == b {
 					return install, nil
 				}
 			}
@@ -354,7 +361,7 @@ func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall,
 
 	if branch != "" {
 		for _, install := range discords {
-			if install.branch == branch {
+			if install.Branch == branch {
 				return install, nil
 			}
 		}
@@ -362,7 +369,7 @@ func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall,
 	}
 
 	if dir != "" {
-		if discord := parseCustomInstall(dir); discord != nil {
+		if discord := installer.ParseCustomInstall(dir); discord != nil {
 			return discord, nil
 		}
 
@@ -377,8 +384,8 @@ func promptDiscord(action, dir, branch string, allowBack bool) (*DiscordInstall,
 
 		if idx < len(discords) {
 			selected := discords[idx]
-			discords = FindDiscords()
-			if refreshed, _ := findMatchingInstall(discords, selected); refreshed != nil {
+			discords = installer.FindDiscords()
+			if refreshed := installer.FindMatchingInstall(discords, selected); refreshed != nil {
 				return refreshed, nil
 			}
 			return selected, nil
@@ -505,7 +512,7 @@ func runSelect(label string, items []string, allowBack, yesNo, watchUpdate bool)
 	return m.cursor, items[m.cursor], nil
 }
 
-func runDiscordSelect(action string, installs []*DiscordInstall, allowBack bool) (int, error) {
+func runDiscordSelect(action string, installs []*installer.DiscordInstall, allowBack bool) (int, error) {
 	buildItems := func(maxItemWidth, maxWidth int) ([]selectItem, bool) {
 		anyTruncated := false
 		out := make([]selectItem, 0, len(installs)+1)
@@ -549,7 +556,7 @@ func runDiscordSelect(action string, installs []*DiscordInstall, allowBack bool)
 	return m.cursor, nil
 }
 
-func runCustomLocation() (*DiscordInstall, error) {
+func runCustomLocation() (*installer.DiscordInstall, error) {
 	finalModel, err := runProgram(newCustomLocationModel())
 	if err != nil {
 		return nil, err
@@ -566,19 +573,19 @@ func runCustomLocation() (*DiscordInstall, error) {
 	return m.result, nil
 }
 
-func formatDiscordSelectItem(install *DiscordInstall, maxItemWidth, maxDetailWidth int) (selectItem, bool) {
-	branch := branchDisplayName(install.branch)
+func formatDiscordSelectItem(install *installer.DiscordInstall, maxItemWidth, maxDetailWidth int) (selectItem, bool) {
+	branch := install.DisplayName()
 	sep := " - "
 	badge := ""
-	if install.isPatched {
+	if install.IsPatched {
 		badge = " [Vencord Installed]"
 	}
 
-	full := branch + sep + install.path + badge
+	full := branch + sep + install.Path + badge
 	if len([]rune(full)) <= maxItemWidth {
 		return selectItem{
-			active:   styleBoldCyan.Sprint(branch) + styleCyan.Sprint(sep+install.path) + styleGreen.Sprint(badge),
-			inactive: styleBold.Sprint(branch) + styleFaint.Sprint(sep+install.path) + styleGreen.Sprint(badge),
+			active:   styleBoldCyan.Sprint(branch) + styleCyan.Sprint(sep+install.Path) + styleGreen.Sprint(badge),
+			inactive: styleBold.Sprint(branch) + styleFaint.Sprint(sep+install.Path) + styleGreen.Sprint(badge),
 			selected: full,
 		}, false
 	}
@@ -587,7 +594,7 @@ func formatDiscordSelectItem(install *DiscordInstall, maxItemWidth, maxDetailWid
 	var active, inactive, selected string
 	suffixCut := false
 	if availPath >= 10 {
-		shortPath := truncateMiddle(install.path, availPath)
+		shortPath := truncateMiddle(install.Path, availPath)
 		active = styleBoldCyan.Sprint(branch) + styleCyan.Sprint(sep+shortPath) + styleGreen.Sprint(badge)
 		inactive = styleBold.Sprint(branch) + styleFaint.Sprint(sep+shortPath) + styleGreen.Sprint(badge)
 		selected = branch + sep + shortPath + badge
@@ -596,10 +603,10 @@ func formatDiscordSelectItem(install *DiscordInstall, maxItemWidth, maxDetailWid
 		active = styleBoldCyan.Sprint(truncated)
 		inactive = truncated
 		selected = truncated
-		suffixCut = install.isPatched
+		suffixCut = install.IsPatched
 	}
 
-	details := wrapDetailLine("Path", install.path, maxDetailWidth, nil)
+	details := wrapDetailLine("Path", install.Path, maxDetailWidth, nil)
 	if suffixCut {
 		details += "\n" + wrapDetailLine("Status", "Vencord Installed", maxDetailWidth, styleGreen)
 	}

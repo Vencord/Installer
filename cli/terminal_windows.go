@@ -1,4 +1,6 @@
-package main
+//go:build cli
+
+package cli
 
 import (
 	"os"
@@ -9,7 +11,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func IsDoubleClickRun() bool {
+func isDoubleClickRun() bool {
 	kernel32 := syscall.NewLazyDLL("kernel32.dll")
 	lp := kernel32.NewProc("GetConsoleProcessList")
 	if lp != nil {

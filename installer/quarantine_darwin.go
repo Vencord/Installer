@@ -4,12 +4,13 @@
  * Copyright (c) 2026 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"os"
 	path "path/filepath"
 	"strings"
+	"vencordinstaller/log"
 
 	"golang.org/x/sys/unix"
 )
@@ -25,21 +26,21 @@ func isQuarantined(bundle *os.File) (bool, error) {
 }
 
 func (di *DiscordInstall) withQuarantinePreserved(patch func() error) error {
-	bundlePath := resolvePath(di.path)
+	bundlePath := resolvePath(di.Path)
 	if !strings.EqualFold(path.Ext(bundlePath), ".app") {
 		return patch()
 	}
 
 	bundle, err := os.Open(bundlePath)
 	if err != nil {
-		Log.Warn("Failed to open Discord bundle to check quarantine:", err)
+		log.Warn("Failed to open Discord bundle to check quarantine:", err)
 		return patch()
 	}
 	defer bundle.Close()
 
 	before, err := isQuarantined(bundle)
 	if err != nil {
-		Log.Warn("Failed to check quarantine before patching", di.path, err)
+		log.Warn("Failed to check quarantine before patching", di.Path, err)
 		return patch()
 	}
 
@@ -49,13 +50,13 @@ func (di *DiscordInstall) withQuarantinePreserved(patch func() error) error {
 
 	after, err := isQuarantined(bundle)
 	if err != nil {
-		Log.Warn("Failed to check quarantine after patching", di.path, err)
+		log.Warn("Failed to check quarantine after patching", di.Path, err)
 		return nil
 	}
 	if !before && after {
 		err := unix.Fremovexattr(int(bundle.Fd()), quarantineAttribute)
 		if err != nil && err != unix.ENOATTR {
-			Log.Warn("Failed to clear quarantine added while patching", di.path, err)
+			log.Warn("Failed to clear quarantine added while patching", di.Path, err)
 		}
 	}
 	return nil

@@ -4,7 +4,7 @@
  * Copyright (c) 2026 Vendicated and Vencord contributors
  */
 
-package main
+package installer
 
 import (
 	"bytes"
@@ -14,6 +14,7 @@ import (
 	path "path/filepath"
 	"strings"
 	"syscall"
+	"vencordinstaller/log"
 
 	"golang.org/x/sys/unix"
 )
@@ -62,8 +63,8 @@ func (di *DiscordInstall) findRunningInstance() *RunningDiscord {
 		return nil
 	}
 
-	macosDir := path.Join(resolvePath(di.path), "Contents", "MacOS")
-	rawMacosDir := path.Join(di.path, "Contents", "MacOS")
+	macosDir := path.Join(resolvePath(di.Path), "Contents", "MacOS")
+	rawMacosDir := path.Join(di.Path, "Contents", "MacOS")
 	selfPid := os.Getpid()
 
 	for _, kp := range procs {
@@ -109,20 +110,20 @@ func killRunningInstance(_ *DiscordInstall, info *RunningDiscord) error {
 }
 
 func launchDetached(di *DiscordInstall, info *RunningDiscord) error {
-	if strings.HasSuffix(di.path, ".app") {
-		openArgs := []string{"-n", "-a", di.path}
+	if strings.HasSuffix(di.Path, ".app") {
+		openArgs := []string{"-n", "-a", di.Path}
 		if len(info.args) > 0 {
 			openArgs = append(openArgs, "--args")
 			openArgs = append(openArgs, info.args...)
 		}
 
-		Log.Info("Relaunching", di.path, "with args", info.args)
+		log.Info("Relaunching", di.Path, "with args", info.args)
 		if err := exec.Command("open", openArgs...).Run(); err == nil {
 			return nil
 		}
 	}
 
-	Log.Info("Relaunching", info.exe, "with args", info.args)
+	log.Info("Relaunching", info.exe, "with args", info.args)
 	cmd := exec.Command(info.exe, info.args...)
 	cmd.Dir = path.Dir(info.exe)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
