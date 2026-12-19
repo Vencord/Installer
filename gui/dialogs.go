@@ -15,7 +15,6 @@ import (
 	"vencordinstaller/installer"
 	"vencordinstaller/log"
 
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -94,10 +93,7 @@ func (a *app) brokenInstall() {
 			"Then see if Discord still starts. If not, reinstall it.",
 		extra: func() {
 			button("Take me there!", blue, func() {
-				dir := path.Join(os.Getenv("PROGRAMDATA"), os.Getenv("USERNAME"))
-				if err := mygo.Shell.OpenPath(dir); err != nil {
-					log.Warn("Failed to open", dir, err)
-				}
+				openFolder(path.Join(os.Getenv("PROGRAMDATA"), os.Getenv("USERNAME")))
 			}).Style(s.Width(210))
 		},
 	})

@@ -16,7 +16,9 @@ import (
 	"slices"
 	"strings"
 	"vencordinstaller/installer"
+	"vencordinstaller/log"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -133,8 +135,20 @@ func (a *app) installRow(d *installer.DiscordInstall) {
 		if d.IsFlatpak {
 			ui.Text("[Flatpak]").Style(badge, s.TextColor(blue))
 		}
-		ui.Text(d.Path).Style(body, s.TextColor(grey1), s.SingleLine(true)).TooltipTruncated()
+		ui.Link(d.Path, "").
+			Style(body, s.TextColor(grey1), s.SingleLine(true)).
+			TooltipTruncated().
+			OnClick(func() { openFolder(d.Path) })
 	})
+}
+
+func openFolder(dir string) {
+	if runtime.GOOS == "darwin" && path.Ext(dir) == ".app" {
+		dir = path.Join(dir, "Contents")
+	}
+	if err := mygo.Shell.OpenPath(dir); err != nil {
+		log.Warn("Failed to open", dir, err)
+	}
 }
 
 func (a *app) customInput() {
