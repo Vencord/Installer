@@ -9,12 +9,9 @@
 package gui
 
 import (
-	"math"
-	"os"
 	path "path/filepath"
 	"runtime"
 	"slices"
-	"strings"
 	"vencordinstaller/installer"
 	"vencordinstaller/log"
 
@@ -81,8 +78,17 @@ func (a *app) installList() {
 		}
 	})
 	ui.Show(a.custom, func() {
-		a.radio(nil, "Custom Install Location")
-		a.customInput()
+		ui.Row().Style(s.Gap(10), s.NoShrink(true)).Children(func() {
+			a.radio(nil, "Custom Install Location")
+			secondaryButton("Browse...", a.pickLocation).
+				Style(small, s.Width(115), s.Height(34)).
+				Disabled(a.busy)
+			ui.Dynamic(func() {
+				if dir := a.location.Get(); dir != "" {
+					folderLink(dir)
+				}
+			})
+		})
 	})
 }
 
@@ -135,11 +141,15 @@ func (a *app) installRow(d *installer.DiscordInstall) {
 		if d.IsFlatpak {
 			ui.Text("[Flatpak]").Style(badge, s.TextColor(blue))
 		}
-		ui.Link(d.Path, "").
-			Style(body, s.TextColor(grey1), s.SingleLine(true)).
-			TooltipTruncated().
-			OnClick(func() { openFolder(d.Path) })
+		folderLink(d.Path)
 	})
+}
+
+func folderLink(dir string) {
+	ui.Link(dir, "").
+		Style(body, s.TextColor(grey1), s.SingleLine(true)).
+		TooltipTruncated().
+		OnClick(func() { openFolder(dir) })
 }
 
 func openFolder(dir string) {
@@ -151,72 +161,37 @@ func openFolder(dir string) {
 	}
 }
 
-func (a *app) customInput() {
-	matches := ui.NewSignalFunc([]string(nil), slices.Equal[[]string])
-	var directory string
-	var entries []os.DirEntry
-	var next int
-	var cycling bool
-
-	updateMatches := func() {
-		if cycling {
-			return
+func (a *app) pickLocation() {
+	opts := mygo.OpenDialogOptions{
+		Parent:      mygo.CurrentWindow(),
+		Title:       "Select Discord Install Folder",
+		DefaultPath: a.location.Peek(),
+		Directory:   true,
+	}
+	if runtime.GOOS == "darwin" {
+		opts.Title = "Select Discord App"
+		opts.Directory = false
+		opts.Filters = []mygo.FileFilter{
+			{Name: "Applications", Extensions: []string{"app"}},
 		}
-		value := a.location.Peek()
-		next = 0
-		if value == "" {
-			matches.Set(nil)
-			return
+		if opts.DefaultPath != "" {
+			opts.DefaultPath = path.Dir(opts.DefaultPath)
 		}
-		a.selected.Set(nil)
-		dir, prefix := path.Split(value)
-		if directory != dir || entries == nil {
-			directory = dir
-			entries, _ = os.ReadDir(path.Clean(dir))
-		}
-
-		var names []string
-		prefix = strings.ToLower(prefix)
-		for _, entry := range entries {
-			if strings.HasPrefix(strings.ToLower(entry.Name()), prefix) {
-				names = append(names, entry.Name())
-			}
-		}
-		matches.Set(names)
 	}
 
-	input := ui.TextInput(a.location)
-	input.Label("Custom Install Location").
-		Placeholder("Enter path to your Discord install folder (Tab to autocomplete)").
-		OnChange(updateMatches)
-	input.Style(
-		body, s.Height(44), s.MarginTop(14), s.Padding(12, 14), s.NoShrink(true),
-		s.Background(bg0), s.BorderColor(border), s.BorderWidth(1), s.Radius(10),
-	)
-	input.OnKey(func(key ui.KeyEvent) bool {
-		names := matches.Peek()
-		if key.Key != ui.KeyTab || key.Mods != 0 || len(names) == 0 {
-			return false
-		}
-		a.selected.Set(nil)
-		cycling = true
-		input.ReplaceText(0, math.MaxInt, directory+names[next])
-		cycling = false
-		next = (next + 1) % len(names)
-		return true
-	})
-	ui.Show(func() bool { return len(matches.Get()) > 0 }, func() {
-		key := func(name string) string { return name }
-		ui.List(matches, key, func(name string, _ ui.ListRow) {
-			ui.Button(name).Style(
-				small, s.Justify(s.Start), s.Padding(4), s.BorderWidth(0),
-				s.Background(s.Transparent), s.Hover(s.Background(bg5)),
-			).KeepFocus().OnClick(func() {
-				input.ReplaceText(0, math.MaxInt, path.Join(directory, name))
-			})
-		}).Style(
-			s.Height(120), s.NoShrink(true), s.MarginTop(14), s.Padding(8, 10),
-			s.Background(bg0), s.BorderColor(separator), s.BorderWidth(1), s.Radius(8),
-		)
-	})
+	paths, err := mygo.Dialog.Open(opts)
+	if err != nil {
+		a.dialog.Set(&dialog{
+			title:   "Failed to select Discord install location",
+			color:   red,
+			details: err.Error(),
+		})
+		return
+	}
+	if len(paths) == 0 {
+		return
+	}
+
+	a.location.Set(paths[0])
+	a.selected.Set(nil)
 }
