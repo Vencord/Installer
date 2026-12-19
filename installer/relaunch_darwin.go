@@ -138,3 +138,7 @@ func launchDetached(di *DiscordInstall, info *RunningDiscord) error {
 	}()
 	return nil
 }
+
+func (di *DiscordInstall) Launch() error {
+	return exec.Command("open", di.Path).Run()
+}

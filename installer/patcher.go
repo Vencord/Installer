@@ -83,24 +83,27 @@ func patchAppAsar(dir string) (err error) {
 
 type DownloadError struct{ error }
 
-func DownloadBuilds() error {
-	if IsDevInstall {
-		return nil
-	}
-	if err := InstallLatestBuilds(); err != nil {
+func (e DownloadError) Unwrap() error {
+	return e.error
+}
+
+func (d *Download) UpdateBuilds() error {
+	if err := d.installLatestBuilds(); err != nil {
 		return DownloadError{err}
 	}
 	return nil
 }
 
-func (di *DiscordInstall) Patch() error {
-	log.Info("Patching " + di.Path + "...")
-	if LatestHash != InstalledHash {
-		if err := DownloadBuilds(); err != nil {
+func (di *DiscordInstall) Patch(download *Download, repair bool) error {
+	if !IsDevInstall && (repair || LatestHash != InstalledHash || !BuildsComplete()) {
+		if err := download.UpdateBuilds(); err != nil {
 			return err
 		}
+	} else if err := download.beginApply(); err != nil {
+		return err
 	}
 
+	log.Info("Patching " + di.Path + "...")
 	preparePatch(di)
 	return di.withQuarantinePreserved(di.injectVencord)
 }

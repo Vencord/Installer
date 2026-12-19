@@ -189,3 +189,9 @@ func launchDetached(_ *DiscordInstall, info *RunningDiscord) error {
 	}
 	return cmd.Process.Release()
 }
+
+func (di *DiscordInstall) Launch() error {
+	name := strings.ReplaceAll(di.DisplayName(), " ", "") + ".exe"
+	exe := path.Join(path.Dir(di.resourcesPath), name)
+	return launchDetached(di, &RunningDiscord{exe: exe})
+}

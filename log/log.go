@@ -42,6 +42,7 @@ var (
 	mu       sync.Mutex
 	paused   int
 	buffered []string
+	capture  *strings.Builder
 )
 
 func init() {
@@ -78,6 +79,27 @@ func flushLocked() {
 	buffered = nil
 }
 
+func StartCapture() {
+	mu.Lock()
+	defer mu.Unlock()
+	capture = &strings.Builder{}
+}
+
+func Captured() string {
+	mu.Lock()
+	defer mu.Unlock()
+	if capture == nil {
+		return ""
+	}
+	return capture.String()
+}
+
+func StopCapture() {
+	mu.Lock()
+	defer mu.Unlock()
+	capture = nil
+}
+
 func write(lvl level, a ...any) {
 	if lvl < minLevel {
 		return
@@ -89,6 +111,10 @@ func write(lvl level, a ...any) {
 
 	mu.Lock()
 	defer mu.Unlock()
+
+	if capture != nil {
+		fmt.Fprintln(capture, append([]any{levelName}, a...)...)
+	}
 
 	if paused > 0 && lvl < levelFatal {
 		buffered = append(buffered, line)

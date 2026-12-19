@@ -31,19 +31,20 @@ const (
 type app struct {
 	installs   *ui.Signal[[]*installer.DiscordInstall]
 	selected   *ui.Signal[*installer.DiscordInstall]
-	custom     *ui.Signal[bool]
-	location   *ui.Signal[string]
+	custom     []string
+	issues     map[*installer.DiscordInstall]*ui.Signal[string]
 	scanDenied *ui.Signal[bool]
 
 	release          *ui.Signal[releaseInfo]
-	activeAction     *ui.Signal[action]
+	operation        *ui.Signal[*operation]
+	lastLog          string
 	dialog           *ui.Signal[*dialog]
 	acceptedOpenAsar bool
 }
 
 type releaseInfo struct {
 	ready     bool
-	failed    bool
+	failure   string
 	latest    string
 	installed string
 }
@@ -54,16 +55,13 @@ func Run() {
 	mygo.App.SetName(windowTitle)
 	mygo.App.WhenReady(func() {
 		a := &app{
-			installs:     ui.NewSignalFunc([]*installer.DiscordInstall(nil), slices.Equal[[]*installer.DiscordInstall]),
-			selected:     ui.NewSignal[*installer.DiscordInstall](nil),
-			custom:       ui.NewSignal(false),
-			location:     ui.NewSignal(""),
-			scanDenied:   ui.NewSignal(false),
-			release:      ui.NewSignal(releaseInfo{}),
-			activeAction: ui.NewSignal(idle),
-			dialog:       ui.NewSignal[*dialog](nil),
+			installs:   ui.NewSignalFunc([]*installer.DiscordInstall(nil), slices.Equal[[]*installer.DiscordInstall]),
+			selected:   ui.NewSignal[*installer.DiscordInstall](nil),
+			scanDenied: ui.NewSignal(false),
+			release:    ui.NewSignal(releaseInfo{}),
+			operation:  ui.NewSignal[*operation](nil),
+			dialog:     ui.NewSignal[*dialog](nil),
 		}
-		a.refresh()
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           windowTitle,
 			Width:           1200,
@@ -78,7 +76,7 @@ func Run() {
 			log.Warn("Failed to set application icon", err)
 		}
 		win.OnClose(func(e *mygo.CloseEvent) {
-			if a.activeAction.Peek() != idle {
+			if a.operation.Peek() != nil {
 				e.PreventDefault()
 			}
 		})
@@ -90,6 +88,7 @@ func (a *app) view() {
 	c := ui.Current()
 	applyTheme(c)
 	a.waitForRelease(installer.InitGithubDownloader())
+	c.Post(func() { a.refresh() })
 	if buildinfo.InstallerTag != buildinfo.VersionUnknown && installer.FilesDirErr == nil {
 		updatePending := ui.NewSignal(false)
 		go func() {
@@ -108,77 +107,117 @@ func (a *app) view() {
 	}
 
 	const (
-		padding   = 28
-		gap       = 32
-		actionGap = 34
+		padding = 28
+		gap     = 20
 	)
 	size := c.Size()
 	page := ui.ScrollView().Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.Padding(padding, 36), s.Gap(gap),
 	)
+	if installer.FilesDirErr == nil {
+		page.OnFileDrop(a.addLocations)
+	}
 	zoomShortcuts(page)
 	page.Focusable().FocusRing(false).Focus()
 	page.Children(func() {
 		top := ui.Column().Style(s.Gap(gap))
 		top.Children(func() {
 			a.header()
-			ui.Show(func() bool { return a.release.Get().failed }, a.githubError)
+			ui.Show(func() bool { return a.release.Get().failure != "" }, a.githubError)
 			if installer.FilesDirErr != nil {
-				callout("Failed to initialize Vencord data directory",
-					"Error: Failed to create "+installer.FilesDirErr.Error()+"\nResolve this error, then restart Vencord Installer.",
-					red, bgRed, nil)
+				const title = "Failed to initialize Vencord data directory"
+				details := installer.FilesDirErr.Error()
+				callout(title, details+"\nResolve this error, then restart Vencord Installer.", red, bgRed, func() {
+					a.copyDiagnosticsButton(nil, title, details, "")
+				})
 				return
 			}
 
-			callout("Official Download Notice",
-				"GitHub and vencord.dev are the only official places to get Vencord. Any other site claiming to be us is malicious.\n"+
-					"If you downloaded from any other source, delete / uninstall everything immediately, run a malware scan, and change your Discord password.",
-				yellow, bgYellow, nil)
+			downloadNotice()
+			a.listHeader()
 		})
 		if installer.FilesDirErr != nil {
 			return
 		}
 
-		list := ui.ScrollView().Style(s.Gap(8))
-		list.Children(a.installList)
-		bottom := ui.Column().Style(s.Gap(10), s.MarginTop(actionGap-gap))
+		list := ui.ScrollView()
+		list.Children(func() { a.installList(list) })
+		bottom := ui.Column().Style(s.Gap(10), s.NoShrink(true))
 		bottom.Children(func() {
-			a.actions()
-			footer()
+			ui.Dynamic(func() {
+				if op := a.operation.Get(); op != nil {
+					op.view()
+				} else {
+					a.actions()
+				}
+			})
+			a.footer()
 		})
 
 		// Cap the list at the space left above the actions. At high zoom the page scrolls too.
-		list.Style(s.MaxHeight(func() s.Length {
+		list.Style(s.Height(func() s.Length {
 			available := size.Get().Height - top.Size().Get().Height - bottom.Size().Get().Height
-			return s.Px(max(140, available-2*padding-gap-actionGap))
+			return s.Px(max(140, available-2*padding-2*gap))
 		}))
 	})
 	ui.DialogFor(a.dialog, a.showDialog)
 }
 
-func (a *app) waitForRelease(done <-chan bool) {
+func (a *app) waitForRelease(done <-chan error) {
 	c := ui.Current()
 	go func() {
-		ok := <-done
+		err := <-done
 		info := releaseInfo{
 			ready:     true,
-			failed:    !ok,
 			latest:    installer.LatestHash,
 			installed: installer.InstalledHash,
+		}
+		if err != nil {
+			info.failure = err.Error()
 		}
 		c.Post(func() { a.release.Set(info) })
 	}()
 }
 
+func downloadNotice() {
+	open := ui.NewSignal(false)
+	ui.Column().Style(
+		s.Background(bgYellow), s.Radius(10), s.NoShrink(true),
+	).Children(func() {
+		notice := ui.CollapsibleBase(open)
+		notice.Trigger.Style(
+			s.Padding(12, 16), s.Gap(10), s.TextColor(yellow), s.Cursor(s.CursorPointer),
+		).Children(func() {
+			icon("warning", 22)
+			ui.Text("Only download Vencord from GitHub or vencord.dev. Other sites are malicious.").
+				Style(small, semibold, s.Grow(1), s.MinWidth(0))
+			ui.Dynamic(func() {
+				if open.Get() {
+					icon("expand_less", 22)
+				} else {
+					icon("expand_more", 22)
+				}
+			})
+		})
+		notice.Panel(func(panel ui.Element) {
+			panel.Style(s.Padding(0, 16, 14))
+			ui.Text("If you downloaded Vencord from another source, delete or uninstall it immediately, run a malware scan, and change your Discord password.").Style(small)
+		})
+	})
+}
+
 func (a *app) githubError() {
-	callout("Failed to fetch release info from GitHub",
-		"Vencord build downloads are currently unavailable.", red, bgRed, func() {
-			supportLink(supportURL, true)
-			button("Retry", red, func() {
+	failure := a.release.Peek().failure
+	callout("Failed to fetch release info from GitHub", failure, red, bgRed, func() {
+		ui.Row().Style(s.Gap(10), s.Wrap(true)).Children(func() {
+			iconButton("refresh", "Retry", func() {
 				a.release.Set(releaseInfo{})
 				a.waitForRelease(installer.FetchGithubRelease())
-			}).Style(small, s.Width(115), s.Height(34)).Tooltip("Retry fetching release info from GitHub")
+			}).Disabled(a.busy)
+			a.copyDiagnosticsButton(nil, "Checking for Vencord updates", failure, "")
+			urlLink("Download help", downloadHelp)
 		})
+	})
 }
 
 func (a *app) header() {
@@ -223,13 +262,13 @@ func metadata(info releaseInfo) {
 	}
 
 	hasLatest := info.latest != "" && info.latest != "Unknown"
-	if (hasTag || hasHash) && (installer.IsDevInstall || !info.ready || info.failed || hasLatest) {
+	if (hasTag || hasHash) && (installer.IsDevInstall || !info.ready || info.failure != "" || hasLatest) {
 		divider()
 	}
 	switch {
 	case installer.IsDevInstall:
 		ui.Text("Dev Install").Style(semibold, s.TextColor(yellow))
-	case info.failed:
+	case info.failure != "":
 		ui.Text("Offline / Release fetch failed").Style(semibold, s.TextColor(red))
 	case !info.ready:
 		ui.Text("Checking latest Vencord build...").Style(s.TextColor(grey1))
@@ -246,7 +285,7 @@ func metadata(info releaseInfo) {
 	}
 }
 
-func footer() {
+func (a *app) footer() {
 	c := ui.Current()
 	ui.Row().Style(small, s.Gap(9), s.Wrap(true)).Children(func() {
 		urlLink("vencord.dev", "https://vencord.dev")
@@ -254,6 +293,10 @@ func footer() {
 		urlLink("Support & FAQ", supportURL)
 		divider()
 		urlLink("GitHub", vencordRepo)
+		ui.Spacer()
+		iconButton("folder_open", "Vencord data", func() {
+			openFolder(installer.DataDir())
+		}).Style(small, s.Height(34), s.BorderWidth(0), s.PaddingX(6), s.TextColor(blue))
 		ui.Dynamic(func() {
 			if c.Zoom() != 1 {
 				divider()

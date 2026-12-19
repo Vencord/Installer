@@ -105,27 +105,26 @@ func secondaryButton(label string, click func()) ui.Element {
 }
 
 func link(label, tip string, click func()) ui.Element {
-	return ui.Button(label).OnClick(click).Tooltip(tip).TooltipFollowsPointer().Style(
+	return ui.ButtonBase().Label(label).OnClick(click).Tooltip(tip).TooltipFollowsPointer().Style(
 		s.TextColor(blue), s.Background(s.Transparent), s.BorderWidth(0),
-		s.Padding(2, 4), s.Radius(6), s.Cursor(s.CursorPointer),
+		s.Padding(2, 4), s.Gap(4), s.Radius(6), s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(blue.Alpha(0.16))),
 		s.Pressed(s.Background(blue.Alpha(0.25))),
-	)
+	).Children(func() {
+		ui.Text(label)
+	})
 }
 
 func urlLink(label, url string) ui.Element {
 	return link(label, url, func() {
 		ui.Current().OpenURL(url)
-	})
+	}).Children(func() { icon("open_in_new", 15) })
 }
 
-func supportLink(url string, showHelp bool) {
+func supportLink(url string) {
 	ui.Row().Style(body, s.Gap(2), s.Wrap(true)).Children(func() {
 		ui.Text("If this issue persists, visit")
 		urlLink("our support page", url).Style(semibold, s.Padding(2, 3))
-		if showHelp {
-			ui.Text("for help.")
-		}
 	})
 }
 

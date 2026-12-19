@@ -10,10 +10,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"net/http"
 	"os"
 	path "path/filepath"
-	"strconv"
 	"vencordinstaller/log"
 )
 
@@ -64,42 +62,45 @@ func (di *DiscordInstall) IsOpenAsar() (retBool bool) {
 	return false
 }
 
-func (di *DiscordInstall) InstallOpenAsar() error {
+func (di *DiscordInstall) InstallOpenAsar(download *Download) error {
+	tmp, err := os.CreateTemp(di.resourcesPath, ".openasar-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	log.Info("Downloading OpenAsar")
+	if err := download.fetch(openAsarDownloadLink, tmp, 0); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0644); err != nil {
+		return err
+	}
+	if err := download.beginApply(); err != nil {
+		return err
+	}
 	preparePatch(di)
-	return di.withQuarantinePreserved(di.replaceWithOpenAsar)
+	return di.withQuarantinePreserved(func() error {
+		return di.replaceWithOpenAsar(tmp.Name())
+	})
 }
 
-func (di *DiscordInstall) replaceWithOpenAsar() error {
+func (di *DiscordInstall) replaceWithOpenAsar(source string) error {
 	asarFile, err := findAsarFile(di.resourcesPath)
 	if err != nil {
 		return err
 	}
 	_ = asarFile.Close()
 
-	if err = os.Rename(asarFile.Name(), path.Join(di.resourcesPath, "app.asar.backup")); err != nil {
+	backup := path.Join(di.resourcesPath, "app.asar.backup")
+	if err := os.Rename(asarFile.Name(), backup); err != nil {
 		return err
 	}
-
-	res, err := http.Get(openAsarDownloadLink)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	if res.StatusCode >= 300 {
-		return errors.New("Failed to fetch OpenAsar - " + strconv.Itoa(res.StatusCode) + ": " + res.Status)
-	}
-
-	outFile, err := os.Create(asarFile.Name())
-	if err != nil {
-		return err
-	}
-
-	if _, err = io.Copy(outFile, res.Body); err != nil {
-		_ = outFile.Close()
-		return err
-	}
-	if err := outFile.Close(); err != nil {
-		return err
+	if err := os.Rename(source, asarFile.Name()); err != nil {
+		return errors.Join(err, os.Rename(backup, asarFile.Name()))
 	}
 
 	di.isOpenAsar = new(true)

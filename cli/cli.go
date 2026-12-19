@@ -112,7 +112,7 @@ func Run() {
 		if !<-installer.SelfUpdateCheckDoneChan {
 			die("Can't update self because checking for updates failed")
 		}
-		if err := installer.UpdateSelf(); err != nil {
+		if err := installer.UpdateSelf(installer.NewDownload()); err != nil {
 			log.Error("Failed to update self:", err)
 			exitFailure()
 		}
@@ -128,7 +128,7 @@ func Run() {
 	}
 
 	if *installFlag || *updateFlag {
-		if !<-githubDone {
+		if err := <-githubDone; err != nil {
 			verb := "updating"
 			if *installFlag {
 				verb = "installing"
@@ -168,7 +168,7 @@ func Run() {
 			case "Quit":
 				return
 			case "Update Vencord Installer":
-				if err := installer.UpdateSelf(); err != nil {
+				if err := installer.UpdateSelf(installer.NewDownload()); err != nil {
 					log.Error("Failed to update self:", err)
 					exitFailure()
 				}
@@ -202,7 +202,7 @@ func Run() {
 			discord, err = promptDiscord("patch", *locationFlag, *branchFlag, false)
 			handlePromptError(err)
 		}
-		errSilent = discord.Patch()
+		err = discord.Patch(installer.NewDownload(), false)
 	} else if uninstall {
 		if discord == nil {
 			discord, err = promptDiscord("unpatch", *locationFlag, *branchFlag, false)
@@ -214,19 +214,14 @@ func Run() {
 			discord, err = promptDiscord("repair", *locationFlag, *branchFlag, false)
 			handlePromptError(err)
 		}
-		log.Info("Downloading latest Vencord files...")
-		err = installer.InstallLatestBuilds()
-		if err == nil {
-			log.Info("Done!")
-			errSilent = discord.Patch()
-		}
+		err = discord.Patch(installer.NewDownload(), true)
 	} else if installOpenAsar {
 		if discord == nil {
 			discord, err = promptDiscord("patch", *locationFlag, *branchFlag, false)
 			handlePromptError(err)
 		}
 		if !discord.IsOpenAsar() {
-			err = discord.InstallOpenAsar()
+			err = discord.InstallOpenAsar(installer.NewDownload())
 		} else {
 			die("OpenAsar already installed")
 		}

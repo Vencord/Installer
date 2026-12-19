@@ -19,6 +19,11 @@ type asarEntry struct {
 	Offset string `json:"offset"`
 }
 
+func loaderScript(patcherPath string) string {
+	encoded, _ := json.Marshal(patcherPath)
+	return "require(" + string(encoded) + ")"
+}
+
 // Ported from https://github.com/GeopJr/asar-cr/blob/cd7695b7c913bf921d9fb6600eaeb1400e3ba225/src/asar-cr/pack.cr#L61
 
 func writeAppAsar(outFile string, patcherPath string) error {
@@ -28,8 +33,7 @@ func writeAppAsar(outFile string, patcherPath string) error {
 
 	fileContents := ""
 
-	patcherPathB, _ := json.Marshal(patcherPath)
-	indexJsContents := "require(" + string(patcherPathB) + ")"
+	indexJsContents := loaderScript(patcherPath)
 	indexJsBytes := len([]byte(indexJsContents))
 	fileContents += indexJsContents
 	files["index.js"] = asarEntry{

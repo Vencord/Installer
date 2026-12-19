@@ -13,7 +13,6 @@ import (
 	path "path/filepath"
 	"runtime"
 	"vencordinstaller/installer"
-	"vencordinstaller/log"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -24,6 +23,8 @@ type dialog struct {
 	color     s.Color
 	message   string
 	details   string
+	target    *installer.DiscordInstall
+	logs      string
 	support   string
 	extra     func()
 	confirm   string
@@ -38,12 +39,19 @@ func (a *app) showDialog(d *dialog, panel ui.Element) {
 		s.Background(bgCurrent), s.BorderColor(border), s.Radius(14),
 	)
 	ui.ScrollView().Style(s.Gap(16)).Children(func() {
-		ui.Text(d.title).Style(textSize(30), semibold, s.TextColor(d.color))
+		ui.Row().Style(s.Gap(10), s.TextColor(d.color)).Children(func() {
+			if d.details != "" {
+				icon("error", 28)
+			} else if d.color == green {
+				icon("check_circle", 28)
+			}
+			ui.Text(d.title).Style(textSize(30), semibold, s.MinWidth(0))
+		})
 		if d.message != "" {
 			ui.Text(d.message).Style(body)
 		}
 		if d.support != "" {
-			supportLink(d.support, false)
+			supportLink(d.support)
 		}
 		if d.details != "" {
 			ui.Text("Error Information").Style(small, semibold, s.TextColor(grey2))
@@ -59,14 +67,17 @@ func (a *app) showDialog(d *dialog, panel ui.Element) {
 	closeDialog := func() { a.dialog.Set(nil) }
 	ui.Row().Style(s.Gap(10), s.Wrap(true), s.NoShrink(true)).Children(func() {
 		if d.onConfirm == nil {
-			button("Ok", purple, closeDialog).Style(s.Width(120))
-			return
+			button("OK", purple, closeDialog).Style(s.Width(120))
+		} else {
+			button(d.confirm, purple, func() {
+				closeDialog()
+				d.onConfirm()
+			}).Style(s.MinWidth(125), s.PaddingX(24))
+			secondaryButton(d.cancel, closeDialog).Style(s.Width(125))
 		}
-		button(d.confirm, purple, func() {
-			closeDialog()
-			d.onConfirm()
-		}).Style(s.MinWidth(125), s.PaddingX(24))
-		secondaryButton(d.cancel, closeDialog).Style(s.Width(125))
+		if d.details != "" {
+			a.copyDiagnosticsButton(d.target, d.title, d.details, d.logs)
+		}
 	})
 }
 
@@ -106,62 +117,75 @@ func (a *app) confirmOpenAsar() {
 		message: "OpenAsar is an open-source alternative of Discord desktop's app.asar.\n" +
 			"Vencord is in no way affiliated with OpenAsar.\n" +
 			"You're installing OpenAsar at your own risk. If you run into issues with OpenAsar, " +
-			"no support will be provided, join the OpenAsar Server instead!\n\n" +
-			"To install OpenAsar, press Accept and click 'Install OpenAsar' again.",
-		confirm:   "Accept",
-		cancel:    "Cancel",
-		onConfirm: func() { a.acceptedOpenAsar = true },
+			"no support will be provided, join the OpenAsar Server instead!",
+		confirm: "Accept and install",
+		cancel:  "Cancel",
+		onConfirm: func() {
+			a.acceptedOpenAsar = true
+			a.perform(installOpenAsar)
+		},
 	})
 }
 
-func (a *app) postAction(target *installer.DiscordInstall, kind action, removedOpenAsar bool) {
-	d := &dialog{color: green}
-	var fallback string
-	switch kind {
-	case install, repair:
-		d.title = "Installed!"
-		d.message = "Vencord was successfully installed!"
-	case uninstall:
-		d.title = "Uninstalled"
-		d.color = purple
-		d.message = "Vencord has been uninstalled!"
-	case openAsar:
-		if removedOpenAsar {
-			d.title = "Successfully Uninstalled OpenAsar"
-			d.color = purple
-			d.message = "OpenAsar has been uninstalled!"
-			fallback = "If Discord is still open, fully close it first. Then start it again and it should be back to stock!"
-		} else {
-			d.title = "Successfully Installed OpenAsar"
-			d.message = "OpenAsar was successfully installed!"
-			fallback = "If Discord is still open, fully close it first. Then start it again and verify OpenAsar installed successfully!"
-		}
-	}
-
+func (a *app) postAction(target *installer.DiscordInstall, kind action) {
+	c := ui.Current()
 	name := target.DisplayName()
+	messages := map[action]string{
+		install:         "Vencord installed",
+		update:          "Vencord updated",
+		repair:          "Vencord repaired",
+		uninstall:       "Vencord uninstalled",
+		installOpenAsar: "OpenAsar installed",
+		removeOpenAsar:  "OpenAsar uninstalled",
+	}
+	message := messages[kind]
 	if runtime.GOOS == "windows" {
 		relaunched, err := target.RelaunchKilled()
 		if err != nil {
-			log.Warn("Failed to relaunch", name+":", err)
-			d.message += "\n\nFailed to automatically relaunch " + name + ": " + err.Error() + "\nPlease start it manually."
-		} else if relaunched {
-			d.message += "\n\n" + name + " has been automatically relaunched."
-		} else if fallback != "" {
-			d.message = fallback
+			a.failure(message, "Please start "+name+" manually.", err)
+			return
 		}
-	} else if running := target.FindRunning(); running != nil {
-		d.message += "\n\n" + name + " is currently running. Would you like to relaunch it now?"
-		d.confirm = "Relaunch Now"
-		d.cancel = "Not Now"
-		d.onConfirm = func() {
-			if err := target.Relaunch(running); err != nil {
-				a.failure("Failed to relaunch Discord", "Please restart Discord manually.", err)
-			}
+		if relaunched {
+			c.Toast(message + ". " + name + " restarted.")
+			a.refresh()
+			return
 		}
-	} else if fallback != "" {
-		d.message = fallback
 	}
-	a.dialog.Set(d)
+
+	if running := target.FindRunning(); running != nil {
+		a.dialog.Set(&dialog{
+			title:   message,
+			color:   green,
+			message: "Restart " + name + " now to apply the changes?",
+			confirm: "Relaunch now",
+			cancel:  "Not now",
+			onConfirm: func() {
+				op := &operation{stage: "Restarting " + name}
+				a.run(op, func() error {
+					return target.Relaunch(running)
+				}, func(err error) {
+					if err != nil {
+						a.failure("Failed to relaunch Discord", "Please restart Discord manually.", err)
+						return
+					}
+					c.Toast(name + " restarted")
+					a.refresh()
+				})
+			},
+		})
+		return
+	}
+
+	c.ToastAction(message, "Launch "+name, func() {
+		if a.busy() || target.FindRunning() != nil {
+			return
+		}
+		if err := target.Launch(); err != nil {
+			a.failure("Failed to launch "+name, "Please start Discord manually.", err)
+			return
+		}
+		a.refresh()
+	})
 }
 
 func (a *app) failure(title, message string, err error) {
@@ -175,25 +199,36 @@ func (a *app) failure(title, message string, err error) {
 
 func (a *app) promptUpdate() {
 	a.dialog.Set(&dialog{
-		title: "Your Installer is outdated!",
-		color: purple,
-		message: "Would you like to update now?\n\n" +
-			"Once you press Update Now, the new installer will automatically be downloaded.\n" +
-			"The installer will temporarily seem unresponsive. Just wait!\n" +
-			"Once the update is done, the Installer will automatically reopen.\n\n" +
-			"On macOS, auto-updates are not supported, so the download will open in your browser.",
-		confirm: "Update Now",
-		cancel:  "Later",
-		onConfirm: func() {
-			if runtime.GOOS == "darwin" {
-				ui.Current().OpenURL(installer.GetInstallerDownloadLink())
-				return
-			}
-			if err := installer.UpdateSelf(); err != nil {
-				a.failure("Failed to update self!", "Please manually download the latest Installer.", err)
-			} else if err := installer.RelaunchSelf(); err != nil {
-				a.failure("Failed to restart self!", "Please manually restart the Installer.", err)
-			}
-		},
+		title:     "Installer update available",
+		color:     purple,
+		message:   "Download the latest installer and restart it now?",
+		confirm:   "Update now",
+		cancel:    "Later",
+		onConfirm: a.updateSelf,
+	})
+}
+
+func (a *app) updateSelf() {
+	op := &operation{
+		downloadLabel: "Downloading Vencord Installer",
+		stage:         "Updating Vencord Installer",
+	}
+	a.run(op, func() error {
+		return installer.UpdateSelf(op.download)
+	}, func(err error) {
+		if err != nil {
+			a.dialog.Set(&dialog{
+				title:     "Failed to update installer",
+				color:     red,
+				details:   err.Error(),
+				logs:      a.lastLog,
+				confirm:   "Retry",
+				cancel:    "Close",
+				onConfirm: a.updateSelf,
+				extra:     func() { urlLink("Download manually", installer.GetInstallerDownloadLink()) },
+			})
+		} else if err := installer.RelaunchSelf(); err != nil {
+			a.failure("Failed to restart installer", "Please manually restart the installer.", err)
+		}
 	})
 }

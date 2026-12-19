@@ -9,10 +9,8 @@ package installer
 import (
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
-	"path"
+	path "path/filepath"
 	"runtime"
 	"time"
 	"vencordinstaller/buildinfo"
@@ -67,7 +65,7 @@ func CanUpdateSelf() bool {
 	return IsSelfOutdated && runtime.GOOS != "darwin"
 }
 
-func UpdateSelf() error {
+func UpdateSelf(download *Download) error {
 	if !CanUpdateSelf() {
 		return errors.New("Cannot update self. Either no update available or macos")
 	}
@@ -86,12 +84,6 @@ func UpdateSelf() error {
 
 	ownExeDir := path.Dir(ownExePath)
 
-	res, err := http.Get(url)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-
 	tmp, err := os.CreateTemp(ownExeDir, "VencordInstallerUpdate")
 	if err != nil {
 		return fmt.Errorf("Failed to create tempfile: %w", err)
@@ -104,7 +96,7 @@ func UpdateSelf() error {
 		return fmt.Errorf("Failed to chmod 755 %s: %w", tmp.Name(), err)
 	}
 
-	if _, err = io.Copy(tmp, res.Body); err != nil {
+	if err := download.fetch(url, tmp, 0); err != nil {
 		return err
 	}
 
@@ -112,6 +104,9 @@ func UpdateSelf() error {
 		return err
 	}
 
+	if err := download.beginApply(); err != nil {
+		return err
+	}
 	if err = os.Remove(ownExePath); err != nil {
 		if err = os.Rename(ownExePath, ownExePath+".old"); err != nil {
 			return fmt.Errorf("Failed to remove/rename own executable: %w", err)

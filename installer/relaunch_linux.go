@@ -8,6 +8,7 @@ package installer
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"os/user"
@@ -192,9 +193,13 @@ func launchDetached(_ *DiscordInstall, info *RunningDiscord) error {
 		cmd.Dir = path.Dir(info.exe)
 	}
 
+	credential := sudoCredential()
+	if os.Geteuid() == 0 && credential == nil {
+		return errors.New("could not determine which user to launch Discord as")
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Setsid:     true,
-		Credential: sudoCredential(),
+		Credential: credential,
 	}
 
 	if err := cmd.Start(); err != nil {
@@ -204,4 +209,28 @@ func launchDetached(_ *DiscordInstall, info *RunningDiscord) error {
 		_ = cmd.Wait()
 	}()
 	return nil
+}
+
+func (di *DiscordInstall) Launch() error {
+	if di.IsFlatpak {
+		id := getFlatpakAppId(di.Path)
+		if id == "" {
+			return errors.New("could not determine Discord's Flatpak ID")
+		}
+		return launchDetached(di, &RunningDiscord{flatpak: id})
+	}
+	name := strings.ReplaceAll(di.DisplayName(), " ", "")
+	dir := path.Dir(di.resourcesPath)
+	names := []string{
+		name,
+		strings.ToLower(name),
+		strings.ReplaceAll(strings.ToLower(di.DisplayName()), " ", "-"),
+	}
+	for _, file := range names {
+		exe := path.Join(dir, file)
+		if existsFile(exe) {
+			return launchDetached(di, &RunningDiscord{exe: exe})
+		}
+	}
+	return errors.New("could not find the Discord executable in " + dir)
 }

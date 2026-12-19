@@ -57,15 +57,22 @@ func ParseCustomInstall(dir string) *DiscordInstall {
 	return parseDiscordNew(dir, "", strings.Contains(dir, "com.discordapp"))
 }
 
+func FindInstallByPath(installs []*DiscordInstall, dir string) *DiscordInstall {
+	for _, d := range installs {
+		if d.Path == dir {
+			return d
+		}
+	}
+	return nil
+}
+
 func FindMatchingInstall(list []*DiscordInstall, target *DiscordInstall) *DiscordInstall {
 	if target == nil {
 		return nil
 	}
 
-	for _, install := range list {
-		if install.Path == target.Path {
-			return install
-		}
+	if match := FindInstallByPath(list, target.Path); match != nil {
+		return match
 	}
 
 	for _, install := range list {
