@@ -74,9 +74,7 @@ func (a *app) actions() {
 			add(repair, "build", "Download a fresh copy and repair the Discord loader")
 		}
 		primary.Style(
-			s.Background(green), s.BorderWidth(0), s.TextColor(bg0),
-			s.Hover(s.Background(green.Mix(bg1, 0.15))),
-			s.Pressed(s.Background(green.Mix(bg1, 0.3))),
+			filledButton(green),
 			s.Disabled(s.Background(bg3), s.TextColor(grey2)),
 		)
 		if d.IsPatched {

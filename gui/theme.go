@@ -10,7 +10,9 @@ package gui
 
 import (
 	_ "embed"
+	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -24,38 +26,47 @@ var interSemiBoldBytes []byte
 //go:embed icon.png
 var iconBytes []byte
 
-// Gruvbox Material Dark, matching vencord.dev.
-var (
-	bg0       = s.Hex("#1d2021")
-	bg1       = s.Hex("#282828")
-	bgCurrent = s.Hex("#32302f")
-	bg3       = s.Hex("#3c3836")
-	bg5       = s.Hex("#504944")
-	bgYellow  = s.Hex("#473c29")
-	bgRed     = s.Hex("#442e2d")
+func themeColor(light, dark string) s.Color {
+	return s.LightDark(s.Hex(light), s.Hex(dark))
+}
 
-	fg0       = s.Hex("#d4be98")
-	fg1       = s.Hex("#ddc7a0")
+// Gruvbox Material from vencord.dev, with darker accents on light backgrounds.
+var (
+	bg0       = themeColor("#f9f5d7", "#1d2021")
+	bg1       = themeColor("#f5edca", "#282828")
+	bgCurrent = themeColor("#f2e5bc", "#32302f")
+	bg3       = themeColor("#eee0b7", "#3c3836")
+	bg5       = themeColor("#e2d2a8", "#504944")
+	bgYellow  = themeColor("#f6e5ad", "#473c29")
+	bgRed     = themeColor("#f0ddc3", "#442e2d")
+
+	fg0       = themeColor("#654735", "#d4be98")
+	fg1       = themeColor("#4f3829", "#ddc7a0")
 	border    = fg0.Alpha(0.4)
 	separator = fg0.Alpha(0.145)
-	grey0     = s.Hex("#7c6f64")
-	grey1     = s.Hex("#918274")
-	grey2     = s.Hex("#a79a83")
+	grey0     = themeColor("#928374", "#7c6f64")
+	grey1     = themeColor("#75685c", "#918274")
+	grey2     = themeColor("#695e55", "#a79a83")
 
-	purple = s.Hex("#d3869b")
-	red    = s.Hex("#ea6962")
-	yellow = s.Hex("#d8a656")
-	green  = s.Hex("#a8b665")
-	aqua   = s.Hex("#89b481")
-	blue   = s.Hex("#7caea3")
+	purple = themeColor("#875273", "#d3869b")
+	red    = themeColor("#a83e3e", "#ea6962")
+	yellow = themeColor("#885408", "#d8a656")
+	green  = themeColor("#566825", "#a8b665")
+	aqua   = themeColor("#3c694c", "#89b481")
+	blue   = themeColor("#3e6872", "#7caea3")
+	black  = s.RGB(0, 0, 0)
 
 	semibold = s.FontWeight(s.Semibold)
 	small    = textSize(18)
 	body     = textSize(20)
+
+	colorTransition = ui.Animate(&ui.Transition{
+		Colors:    true,
+		Animation: ui.Animation{Duration: 140 * time.Millisecond},
+	})
 )
 
-func applyTheme(c *ui.Context) {
-	theme := ui.DarkTheme()
+func gruvboxTheme(theme *ui.Theme) *ui.Theme {
 	theme.Font = "Inter"
 	theme.FontSize = 17
 	theme.Background = bg1
@@ -66,6 +77,12 @@ func applyTheme(c *ui.Context) {
 	theme.TextMuted = grey0
 	theme.Border = border
 	theme.Accent = purple
+	theme.AccentHover = purple.Mix(black, 0.12)
+	theme.AccentPressed = purple.Mix(black, 0.22)
+	theme.AccentText = bg0
+	theme.Danger = red
+	theme.Warning = yellow
+	theme.Success = green
 	theme.Focus = purple
 	theme.Selection = purple.Alpha(0.3)
 	theme.ScrollbarStyle = ui.ScrollbarStyle{
@@ -76,11 +93,37 @@ func applyTheme(c *ui.Context) {
 		Hover:      bg5,
 		Active:     grey0,
 	}
-	c.SetTheme(theme)
+	return theme
+}
+
+func applyTheme(c *ui.Context) {
+	c.SetThemes(gruvboxTheme(ui.LightTheme()), gruvboxTheme(ui.DarkTheme()))
 	c.SetTooltipStyle(s.Of(
 		small, s.TextColor(fg1), s.Background(bg0),
 		s.BorderColor(border), s.BorderWidth(1), s.Radius(8), s.Padding(8, 10),
 	))
+}
+
+func themeSwitcher() {
+	button := ui.ButtonBase().Label("Theme").Tooltip("Change theme").Style(
+		s.Width(34), s.Height(34), s.NoShrink(true), s.Radius(8),
+		s.TextColor(grey2), s.Cursor(s.CursorPointer), colorTransition,
+		s.Hover(s.Background(bg3), s.TextColor(fg1)),
+	)
+	button.Children(func() { icon("contrast", 22) })
+	button.PopoverMenuButton(func(m *ui.Menu) {
+		current := mygo.Theme.Source()
+		option := func(label string, source mygo.ThemeSource) {
+			m.Item(label).Radio(current == source).OnClick(func() {
+				mygo.Theme.SetSource(source)
+			})
+		}
+		option("System", mygo.ThemeSystem)
+		option("Light", mygo.ThemeLight)
+		option("Dark", mygo.ThemeDark)
+	}, ui.PopoverMenuButtonOptions{
+		Placement: ui.Placement{Align: s.End},
+	})
 }
 
 // The original installer sized Inter by its line height, including ascenders and descenders.
@@ -88,19 +131,25 @@ func textSize(height float32) s.Attr {
 	return s.Of(s.FontSize(height*0.83), s.FixedLineHeight(height))
 }
 
+func filledButton(accent s.Color) s.Attr {
+	return s.Of(
+		s.TextColor(bg0), s.Background(accent), s.BorderWidth(0),
+		s.Hover(s.Background(accent.Mix(black, 0.12))),
+		s.Pressed(s.Background(accent.Mix(black, 0.22))),
+	)
+}
+
 func button(label string, accent s.Color, click func()) ui.Element {
 	return ui.Button(label).OnClick(click).Style(
 		body, semibold, s.Height(40), s.Padding(0, 8), s.Radius(10),
-		s.TextColor(bg0), s.Background(accent), s.BorderWidth(0),
-		s.Hover(s.Background(accent.Mix(bg1, 0.18))),
-		s.Pressed(s.Background(accent.Mix(bg0, 0.3))),
+		filledButton(accent), colorTransition,
 	)
 }
 
 func secondaryButton(label string, click func()) ui.Element {
 	return ui.Button(label).OnClick(click).Style(
 		body, semibold, s.Height(40), s.Padding(0, 8), s.Radius(10),
-		s.TextColor(fg0), s.BorderWidth(1.5), s.BorderColor(border),
+		s.TextColor(fg0), s.BorderWidth(1.5), s.BorderColor(border), colorTransition,
 	)
 }
 
@@ -109,7 +158,7 @@ func link(label, tip string, click func()) ui.Element {
 		s.TextColor(blue), s.Background(s.Transparent), s.BorderWidth(0),
 		s.Padding(2, 4), s.Gap(4), s.Radius(6), s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(blue.Alpha(0.16))),
-		s.Pressed(s.Background(blue.Alpha(0.25))),
+		s.Pressed(s.Background(blue.Alpha(0.25))), colorTransition,
 	).Children(func() {
 		ui.Text(label)
 	})

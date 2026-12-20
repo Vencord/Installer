@@ -157,13 +157,13 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 		name += " (Flatpak)"
 	}
 	row := ui.RadioBase(a.selected, d).Label(name).Disabled(a.busy).Style(
-		s.MinHeight(76), s.Padding(12, 20, 12, 4), s.Gap(14), s.NoShrink(true), s.Radius(7),
-		s.Hover(s.Background(bgCurrent)), s.Cursor(s.CursorPointer),
+		s.MinHeight(70), s.Padding(10, 20, 10, 4), s.Gap(14), s.NoShrink(true), s.Radius(7),
+		s.Hover(s.Background(bgCurrent)), s.Cursor(s.CursorPointer), colorTransition,
 		s.Checked(s.Background(purple.Alpha(0.10))),
 	)
 	row.Children(func() {
 		ui.Box().Style(
-			s.Width(4), s.Height(44), s.Radius(2), s.NoShrink(true),
+			s.Width(4), s.Height(44), s.Radius(2), s.NoShrink(true), colorTransition,
 			s.When(func() bool { return a.selected.Get() == d }, s.Background(purple)),
 		)
 		channelIcon(d.Branch)

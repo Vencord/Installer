@@ -64,12 +64,12 @@ func Run() {
 		}
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           windowTitle,
-			Width:           1200,
-			Height:          800,
+			Width:           900,
+			Height:          640,
 			MinWidth:        800,
 			MinHeight:       580,
 			UseContentSize:  true,
-			BackgroundColor: "#282828",
+			BackgroundColor: "light-dark(#f5edca, #282828)",
 			Content:         ui.View(a.view),
 		})
 		if err := win.SetIcon(iconBytes); err != nil {
@@ -107,14 +107,14 @@ func (a *app) view() {
 	}
 
 	const (
-		padding = 28
-		gap     = 20
+		padding = 22
+		gap     = 16
 	)
 	size := c.Size()
 	tab := ui.NewSignal(0)
 	showInstalls := func() bool { return tab.Get() == 0 }
 	page := ui.ScrollView().Style(
-		s.Width(s.Fill), s.Height(s.Fill), s.Padding(padding, 36), s.Gap(gap),
+		s.Width(s.Fill), s.Height(s.Fill), s.Padding(padding, 28), s.Gap(gap),
 	)
 	if installer.FilesDirErr == nil {
 		page.OnFileDrop(a.addLocations)
@@ -199,6 +199,7 @@ func downloadNotice() {
 		notice := ui.CollapsibleBase(open)
 		notice.Trigger.Style(
 			s.Padding(12, 16), s.Gap(10), s.TextColor(yellow), s.Cursor(s.CursorPointer),
+			s.Radius(10), s.Hover(s.Background(yellow.Alpha(0.08))), colorTransition,
 		).Children(func() {
 			icon("warning", 22)
 			ui.Text("Only download Vencord from GitHub or vencord.dev. Other sites are malicious.").
@@ -241,7 +242,11 @@ func (a *app) header() {
 			ui.Image(icon).Style(s.Width(60), s.Height(60), s.NoShrink(true))
 		}
 		ui.Column().Style(s.Gap(8), s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(windowTitle).Style(textSize(40), semibold, s.TextColor(purple))
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				ui.Text(windowTitle).Style(textSize(40), semibold, s.TextColor(purple), s.MinWidth(0))
+				ui.Spacer()
+				themeSwitcher()
+			})
 			ui.Row().Style(small, s.Gap(6), s.Wrap(true), s.MinHeight(22), s.TextColor(grey2)).Children(func() {
 				ui.Dynamic(func() { metadata(a.release.Get()) })
 			})
@@ -318,7 +323,7 @@ func (a *app) footer(tab *ui.Signal[int]) {
 		tabs := ui.Tabs(tab, "Installs", "Logs")
 		for i := range 2 {
 			tabs.Choice(i).Style(
-				small, s.Padding(8, 10), s.Cursor(s.CursorPointer),
+				small, s.Padding(8, 10), s.Cursor(s.CursorPointer), colorTransition,
 				s.TextColor(blue), s.Hover(s.Background(bg3)), s.Checked(s.TextColor(purple)),
 			)
 		}

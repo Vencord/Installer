@@ -61,7 +61,7 @@ func iconButton(name, label string, click func()) ui.Element {
 		body, semibold, s.Gap(7), s.Height(38), s.PaddingX(14), s.Radius(9),
 		s.BorderWidth(1), s.BorderColor(border), s.TextColor(fg1),
 		s.Hover(s.Background(bg3)), s.Pressed(s.Background(bg5)),
-		s.Cursor(s.CursorPointer),
+		s.Cursor(s.CursorPointer), colorTransition,
 	)
 	b.Children(func() {
 		icon(name, 20)
