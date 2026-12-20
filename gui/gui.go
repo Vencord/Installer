@@ -72,7 +72,7 @@ func Run() {
 			BackgroundColor: "light-dark(#f5edca, #282828)",
 			Content:         ui.View(a.view),
 		})
-		if err := win.SetIcon(iconBytes); err != nil {
+		if err := setWindowIcon(win); err != nil {
 			log.App.Warn("Failed to set application icon", err)
 		}
 		win.OnClose(func(e *mygo.CloseEvent) {

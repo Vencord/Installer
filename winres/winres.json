@@ -1,9 +1,7 @@
 {
   "RT_GROUP_ICON": {
-    "APP": {
-      "0000": [
-        "../gui/icon.png"
-      ]
+    "#1": {
+      "0000": "icon.ico"
     }
   },
   "RT_MANIFEST": {
