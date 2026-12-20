@@ -4,3 +4,5 @@ vencordinstaller
 *.old
 build
 .DS_Store
+dist
+.mygo
