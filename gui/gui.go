@@ -238,9 +238,9 @@ func (a *app) header() {
 }
 
 func commitLink(name, repo, hash string) {
-	link(hash, "Open "+name+" commit "+hash+" on GitHub", func() {
-		ui.Current().OpenURL(repo + "/commit/" + hash)
-	}).Style(semibold)
+	url := repo + "/commit/" + hash
+	tip := "Open " + name + " commit " + hash + " on GitHub"
+	urlLinkBase(hash, url, tip).Style(semibold)
 }
 
 func divider() {
@@ -294,9 +294,14 @@ func (a *app) footer() {
 		divider()
 		urlLink("GitHub", vencordRepo)
 		ui.Spacer()
+
+		dataDir := installer.DataDir()
 		iconButton("folder_open", "Vencord data", func() {
-			openFolder(installer.DataDir())
-		}).Style(small, s.Height(34), s.BorderWidth(0), s.PaddingX(6), s.TextColor(blue))
+			openFolder(dataDir)
+		}).ContextMenu(folderMenu(dataDir)).Style(
+			small, s.Height(34), s.BorderWidth(0), s.PaddingX(6), s.TextColor(blue),
+		)
+
 		ui.Dynamic(func() {
 			if c.Zoom() != 1 {
 				divider()

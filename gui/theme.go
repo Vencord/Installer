@@ -115,10 +115,22 @@ func link(label, tip string, click func()) ui.Element {
 	})
 }
 
+func urlLinkBase(label, url, tip string) ui.Element {
+	c := ui.Current()
+	open := func() { c.OpenURL(url) }
+	return link(label, tip, open).ContextMenu(func(m *ui.Menu) {
+		m.Item(url).Disabled(true)
+		m.Separator()
+		m.Item("Open in browser").OnClick(open)
+		m.Item("Copy link").OnClick(func() {
+			c.WriteClipboard(url)
+			c.Toast("Link copied")
+		})
+	})
+}
+
 func urlLink(label, url string) ui.Element {
-	return link(label, url, func() {
-		ui.Current().OpenURL(url)
-	}).Children(func() { icon("open_in_new", 15) })
+	return urlLinkBase(label, url, url).Children(func() { icon("open_in_new", 15) })
 }
 
 func supportLink(url string) {

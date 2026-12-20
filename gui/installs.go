@@ -183,13 +183,7 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 			ui.Dynamic(func() { installStatus(d, issue.Get()) })
 		})
 	})
-	row.ContextMenu(func(m *ui.Menu) {
-		m.Item("Open folder").OnClick(func() { openFolder(d.Path) })
-		m.Item("Copy path").OnClick(func() {
-			c.WriteClipboard(d.Path)
-			c.Toast("Path copied")
-		})
-	})
+	row.ContextMenu(folderMenu(d.Path))
 	ui.Watch(func() ui.Size {
 		if a.selected.Get() == d {
 			return list.Size().Get()
@@ -207,6 +201,17 @@ func folderLink(dir string) {
 		Style(small, s.TextColor(grey2), s.SingleLine(true), s.AlignSelf(s.Start), s.MaxWidth(s.Fill)).
 		TooltipTruncated().
 		OnClick(func() { openFolder(dir) })
+}
+
+func folderMenu(dir string) func(*ui.Menu) {
+	c := ui.Current()
+	return func(m *ui.Menu) {
+		m.Item("Open folder").OnClick(func() { openFolder(dir) })
+		m.Item("Copy path").OnClick(func() {
+			c.WriteClipboard(dir)
+			c.Toast("Path copied")
+		})
+	}
 }
 
 func openFolder(dir string) {
