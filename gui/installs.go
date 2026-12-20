@@ -177,7 +177,8 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 					ui.Text(name).Style(textSize(21), semibold, s.TextColor(fg1))
 					ui.Show(running, runningIndicator)
 				})
-				folderLink(d.Path)
+				ui.Text(d.Path).Style(small, s.TextColor(grey2), s.SingleLine(true)).
+					TooltipTruncated()
 			})
 			issue := a.issues[d]
 			ui.Dynamic(func() { installStatus(d, issue.Get()) })
@@ -194,13 +195,6 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 			row.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 		}
 	})
-}
-
-func folderLink(dir string) {
-	ui.Link(dir, "").
-		Style(small, s.TextColor(grey2), s.SingleLine(true), s.AlignSelf(s.Start), s.MaxWidth(s.Fill)).
-		TooltipTruncated().
-		OnClick(func() { openFolder(dir) })
 }
 
 func folderMenu(dir string) func(*ui.Menu) {
