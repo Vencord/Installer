@@ -178,14 +178,7 @@ func (a *app) postAction(target *installer.DiscordInstall, kind action) {
 	}
 
 	c.ToastAction(message, "Launch "+name, func() {
-		if a.busy() || target.FindRunning() != nil {
-			return
-		}
-		if err := target.Launch(); err != nil {
-			a.failure("Failed to launch "+name, "Please start Discord manually.", err)
-			return
-		}
-		a.refresh()
+		a.launch(target)
 	})
 }
 

@@ -185,7 +185,14 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 			ui.Dynamic(func() { installStatus(d, issue.Get()) })
 		})
 	})
-	row.ContextMenu(folderMenu(d.Path))
+	folderItems := folderMenu(d.Path)
+	row.ContextMenu(func(m *ui.Menu) {
+		m.Item("Launch").Disabled(a.busy() || running.Peek()).OnClick(func() {
+			a.launch(d)
+		})
+		m.Separator()
+		folderItems(m)
+	})
 	ui.Watch(func() ui.Size {
 		if a.selected.Get() == d {
 			return list.Size().Get()
@@ -196,6 +203,17 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 			row.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 		}
 	})
+}
+
+func (a *app) launch(target *installer.DiscordInstall) {
+	if a.busy() || target.FindRunning() != nil {
+		return
+	}
+	if err := target.Launch(); err != nil {
+		a.failure("Failed to launch "+target.DisplayName(), "Please start Discord manually.", err)
+		return
+	}
+	a.refresh()
 }
 
 func folderMenu(dir string) func(*ui.Menu) {
