@@ -213,7 +213,7 @@ func openFolder(dir string) {
 		dir = path.Join(dir, "Contents")
 	}
 	if err := mygo.Shell.OpenPath(dir); err != nil {
-		log.Warn("Failed to open", dir, err)
+		log.App.Warn("Failed to open", dir, err)
 	}
 }
 

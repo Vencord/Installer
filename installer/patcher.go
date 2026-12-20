@@ -22,13 +22,13 @@ var patcher string
 
 func init() {
 	if dir := os.Getenv("VENCORD_USER_DATA_DIR"); dir != "" {
-		log.Debug("Using VENCORD_USER_DATA_DIR")
+		log.Files.Debug("Using VENCORD_USER_DATA_DIR")
 		baseDir = dir
 	} else if dir = os.Getenv("DISCORD_USER_DATA_DIR"); dir != "" {
-		log.Debug("Using DISCORD_USER_DATA_DIR/../VencordData")
+		log.Files.Debug("Using DISCORD_USER_DATA_DIR/../VencordData")
 		baseDir = path.Join(dir, "..", "VencordData")
 	} else {
-		log.Debug("Using UserConfig")
+		log.Files.Debug("Using UserConfig")
 		configDir, err := os.UserConfigDir()
 		log.FatalIfErr(err)
 		baseDir = path.Join(configDir, "Vencord")
@@ -37,7 +37,7 @@ func init() {
 	if !existsFile(filesDir) {
 		FilesDirErr = os.MkdirAll(filesDir, 0755)
 		if FilesDirErr != nil {
-			log.Error("Failed to create", filesDir, FilesDirErr)
+			log.Files.Error("Failed to create", filesDir, FilesDirErr)
 		} else {
 			FilesDirErr = fixOwnership(baseDir)
 		}
@@ -54,26 +54,26 @@ func patchAppAsar(dir string) (err error) {
 	var renamesDone [][]string
 	defer func() {
 		if err != nil && len(renamesDone) > 0 {
-			log.Error("Failed to patch. Undoing partial patch")
+			log.Patch.Error("Failed to patch. Undoing partial patch")
 			for _, rename := range renamesDone {
 				if innerErr := os.Rename(rename[1], rename[0]); innerErr != nil {
-					log.Error("Failed to undo partial patch. This install is probably bricked.", innerErr)
+					log.Patch.Error("Failed to undo partial patch. This install is probably bricked.", innerErr)
 				} else {
-					log.Info("Successfully undid all changes")
+					log.Patch.Info("Successfully undid all changes")
 				}
 			}
 		}
 	}()
 
-	log.Debug("Renaming", appAsar, "to", _appAsar)
+	log.Patch.Debug("Renaming", appAsar, "to", _appAsar)
 	if err := os.Rename(appAsar, _appAsar); err != nil {
 		err = checkSharingViolation(err)
-		log.Error(err.Error())
+		log.Patch.Error(err.Error())
 		return err
 	}
 	renamesDone = append(renamesDone, []string{appAsar, _appAsar})
 
-	log.Debug("Writing custom app.asar to", appAsar)
+	log.Patch.Debug("Writing custom app.asar to", appAsar)
 	if err := writeAppAsar(appAsar, patcher); err != nil {
 		return err
 	}
@@ -103,14 +103,14 @@ func (di *DiscordInstall) Patch(download *Download, repair bool) error {
 		return err
 	}
 
-	log.Info("Patching " + di.Path + "...")
+	log.Patch.Info("Patching " + di.Path + "...")
 	preparePatch(di)
 	return di.withQuarantinePreserved(di.injectVencord)
 }
 
 func (di *DiscordInstall) injectVencord() error {
 	if di.IsPatched {
-		log.Info(di.Path, "is already patched. Unpatching first...")
+		log.Patch.Info(di.Path, "is already patched. Unpatching first...")
 		if err := di.Unpatch(); err != nil {
 			if errors.Is(err, os.ErrPermission) {
 				return err
@@ -123,13 +123,13 @@ func (di *DiscordInstall) injectVencord() error {
 		return err
 	}
 
-	log.Info("Successfully patched", di.Path)
+	log.Patch.Info("Successfully patched", di.Path)
 	di.IsPatched = true
 
 	if di.IsFlatpak {
 		name := getFlatpakAppId(di.Path)
 
-		log.Debug("This is a flatpak. Trying to grant the Flatpak access to", filesDir+"...")
+		log.Patch.Debug("Granting Flatpak access to", filesDir)
 
 		isSystemFlatpak := strings.HasPrefix(di.Path, "/var")
 		var args []string
@@ -139,13 +139,13 @@ func (di *DiscordInstall) injectVencord() error {
 		args = append(args, "override", name, "--filesystem="+filesDir)
 		fullCmd := "flatpak " + strings.Join(args, " ")
 
-		log.Debug("Running", fullCmd)
+		log.Patch.Debug("Running", fullCmd)
 
 		var err error
 		if !isSystemFlatpak && os.Getuid() == 0 {
 			// We are operating on a user flatpak but are root
 			actualUser := os.Getenv("SUDO_USER")
-			log.Debug("This is a user install but we are root. Using su to run as", actualUser)
+			log.Patch.Debug("This is a user install but we are root. Using su to run as", actualUser)
 			cmd := exec.Command("su", "-", actualUser, "-c", "sh", "-c", fullCmd)
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr
@@ -175,34 +175,34 @@ func unpatchAppAsar(dir string) (errOut error) {
 	var renamesDone [][]string
 	defer func() {
 		if errOut != nil && len(renamesDone) > 0 {
-			log.Error("Failed to unpatch. Undoing partial unpatch")
+			log.Patch.Error("Failed to unpatch. Undoing partial unpatch")
 			for _, rename := range renamesDone {
 				if innerErr := os.Rename(rename[1], rename[0]); innerErr != nil {
-					log.Error("Failed to undo partial unpatch. This install is probably bricked.", innerErr)
+					log.Patch.Error("Failed to undo partial unpatch. This install is probably bricked.", innerErr)
 				} else {
-					log.Info("Successfully undid all changes")
+					log.Patch.Info("Successfully undid all changes")
 				}
 			}
 		} else if errOut == nil {
 			if innerErr := os.RemoveAll(appAsarTmp); innerErr != nil {
-				log.Warn("Failed to delete temporary app.asar (patch folder) backup. This is whatever but you might want to delete it manually.", innerErr)
+				log.Patch.Warn("Failed to delete the temporary app.asar backup:", innerErr)
 			}
 		}
 	}()
 
-	log.Debug("Deleting", appAsar)
+	log.Patch.Debug("Renaming", appAsar, "to", appAsarTmp)
 	if err := os.Rename(appAsar, appAsarTmp); err != nil {
 		err = checkSharingViolation(err)
-		log.Error(err.Error())
+		log.Patch.Error(err.Error())
 		errOut = err
 	} else {
 		renamesDone = append(renamesDone, []string{appAsar, appAsarTmp})
 	}
 
-	log.Debug("Renaming", _appAsar, "to", appAsar)
+	log.Patch.Debug("Renaming", _appAsar, "to", appAsar)
 	if err := os.Rename(_appAsar, appAsar); err != nil {
 		err = checkSharingViolation(err)
-		log.Error(err.Error())
+		log.Patch.Error(err.Error())
 		errOut = err
 	} else {
 		renamesDone = append(renamesDone, []string{_appAsar, appAsar})
@@ -211,7 +211,7 @@ func unpatchAppAsar(dir string) (errOut error) {
 }
 
 func (di *DiscordInstall) Unpatch() error {
-	log.Info("Unpatching " + di.Path + "...")
+	log.Patch.Info("Unpatching " + di.Path + "...")
 
 	preparePatch(di)
 
@@ -219,7 +219,7 @@ func (di *DiscordInstall) Unpatch() error {
 		return err
 	}
 
-	log.Info("Successfully unpatched", di.Path)
+	log.Patch.Info("Successfully unpatched", di.Path)
 	di.IsPatched = false
 	return nil
 }

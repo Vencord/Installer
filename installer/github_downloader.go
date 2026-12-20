@@ -41,11 +41,11 @@ var LatestHash = "Unknown"
 var IsDevInstall bool
 
 func getGithubRelease(url, fallbackUrl string) (*githubRelease, error) {
-	log.Debug("Fetching", url)
+	log.Updates.Debug("Fetching", url)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		log.Error("Failed to create Request", err)
+		log.Updates.Error("Failed to create request:", err)
 		return nil, err
 	}
 
@@ -53,7 +53,7 @@ func getGithubRelease(url, fallbackUrl string) (*githubRelease, error) {
 
 	res, err := httpClient.Do(req)
 	if err != nil {
-		log.Error("Failed to send Request", err)
+		log.Updates.Error("Failed to send request:", err)
 		return nil, err
 	}
 
@@ -66,19 +66,19 @@ func getGithubRelease(url, fallbackUrl string) (*githubRelease, error) {
 		// GitHub has a very strict 60 req/h rate limit and some (mostly indian) isps block github for some reason.
 		// If that is the case, try our fallback at https://vencord.dev/releases/project
 		if isRateLimitedOrBlocked && !triedFallback {
-			log.Error(fmt.Sprintf("Failed to fetch %s (status code %d). Trying fallback url %s", url, res.StatusCode, fallbackUrl))
+			log.Updates.Warn("Failed to fetch", url, res.Status, "Trying fallback", fallbackUrl)
 			return getGithubRelease(fallbackUrl, fallbackUrl)
 		}
 
 		err = errors.New(res.Status)
-		log.Error(url, "returned Non-OK status", err)
+		log.Updates.Error(url, "returned", err)
 		return nil, err
 	}
 
 	var data githubRelease
 
 	if err = json.NewDecoder(res.Body).Decode(&data); err != nil {
-		log.Error("Failed to decode GitHub JSON Response", err)
+		log.Updates.Error("Failed to decode GitHub response:", err)
 		return nil, err
 	}
 
@@ -98,8 +98,7 @@ func FetchGithubRelease() <-chan error {
 
 		i := strings.LastIndex(data.Name, " ") + 1
 		LatestHash = data.Name[i:]
-		log.Debug("Finished fetching GitHub Data")
-		log.Debug("Latest hash is", LatestHash, "Local Install is", ternary(LatestHash == InstalledHash, "up to date!", "outdated!"))
+		log.Updates.Debug("Latest Vencord build:", LatestHash, "Installed:", InstalledHash)
 		done <- nil
 	}()
 	return done
@@ -107,7 +106,7 @@ func FetchGithubRelease() <-chan error {
 
 func InitGithubDownloader() <-chan error {
 	IsDevInstall = os.Getenv("VENCORD_DEV_INSTALL") == "1"
-	log.Debug("Is Dev Install: ", IsDevInstall)
+	log.Updates.Debug("Dev install:", IsDevInstall)
 	if IsDevInstall {
 		done := make(chan error, 1)
 		done <- nil
@@ -126,15 +125,15 @@ func readInstalledHash() {
 	//goland:noinspection GoUnhandledErrorResult
 	defer f.Close()
 
-	log.Debug("Found existing Vencord Install. Checking for hash...")
+	log.Updates.Debug("Checking the installed Vencord build...")
 	scanner := bufio.NewScanner(f)
 	if scanner.Scan() {
 		line := scanner.Text()
 		if strings.HasPrefix(line, "// Vencord ") {
 			InstalledHash = line[11:]
-			log.Debug("Existing hash is", InstalledHash)
+			log.Updates.Debug("Installed hash:", InstalledHash)
 		} else {
-			log.Debug("Didn't find hash")
+			log.Updates.Debug("No build hash found")
 		}
 	}
 }
@@ -174,7 +173,7 @@ func (d *Download) installLatestBuilds() error {
 	var failure error
 	for _, asset := range assets {
 		wg.Go(func() {
-			log.Info("Downloading", asset.Name)
+			log.Updates.Info("Downloading", asset.Name)
 			err := d.downloadAsset(stage, asset)
 			if err != nil {
 				once.Do(func() {
@@ -192,10 +191,10 @@ func (d *Download) installLatestBuilds() error {
 		return err
 	}
 
-	log.Info("Installing Vencord files")
+	log.Updates.Info("Installing Vencord files")
 	// Keep Node from inheriting "type": "module" from a parent directory.
 	if err := os.WriteFile(path.Join(filesDir, "package.json"), []byte("{}"), 0644); err != nil {
-		log.Warn("Failed to create package.json:", err)
+		log.Updates.Warn("Failed to create package.json:", err)
 	}
 	for _, asset := range assets {
 		src := path.Join(stage, asset.Name)

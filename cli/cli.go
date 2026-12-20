@@ -68,7 +68,7 @@ func isValidBranch(branch string) bool {
 }
 
 func die(msg string) {
-	log.Error(msg)
+	log.App.Error(msg)
 	exitFailure()
 }
 
@@ -113,7 +113,7 @@ func Run() {
 			die("Can't update self because checking for updates failed")
 		}
 		if err := installer.UpdateSelf(installer.NewDownload()); err != nil {
-			log.Error("Failed to update self:", err)
+			log.Updates.Error("Failed to update self:", err)
 			exitFailure()
 		}
 		exitSuccess()
@@ -169,7 +169,7 @@ func Run() {
 				return
 			case "Update Vencord Installer":
 				if err := installer.UpdateSelf(installer.NewDownload()); err != nil {
-					log.Error("Failed to update self:", err)
+					log.Updates.Error("Failed to update self:", err)
 					exitFailure()
 				}
 				exitSuccess()
@@ -241,7 +241,7 @@ func Run() {
 		if discord != nil {
 			discord.ClearPendingRelaunch()
 		}
-		log.Error(err)
+		log.App.Error(err)
 		exitFailure()
 	}
 	if errSilent != nil {
@@ -272,9 +272,9 @@ func handlePostPatchRelaunch(di *installer.DiscordInstall, canPrompt bool) {
 	if runtime.GOOS == "windows" {
 		relaunched, err := di.RelaunchKilled()
 		if err != nil {
-			log.Warn("Failed to relaunch", name+":", err)
+			log.Process.Warn("Failed to relaunch", name+":", err)
 		} else if relaunched {
-			log.Info("Relaunched", name)
+			log.Process.Info("Relaunched", name)
 		}
 		return
 	}
@@ -298,9 +298,9 @@ func handlePostPatchRelaunch(di *installer.DiscordInstall, canPrompt bool) {
 	handlePromptError(err)
 
 	if choice == "Yes" {
-		log.Info("Relaunching", name+"...")
+		log.Process.Info("Relaunching", name+"...")
 		if err := di.Relaunch(running); err != nil {
-			log.Warn("Failed to relaunch", name+":", err)
+			log.Process.Warn("Failed to relaunch", name+":", err)
 		}
 	}
 }

@@ -90,7 +90,7 @@ func (a *app) actions() {
 					message: issue + "\n\nRepair reinstalls Vencord without deleting your settings or themes.",
 					support: supportURL,
 					extra: func() {
-						a.copyDiagnosticsButton(d, "Checking installation", issue, "")
+						a.copyDiagnosticsButton(d, "Checking installation", issue, nil)
 					},
 				})
 			}).Style(s.Height(48))

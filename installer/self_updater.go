@@ -23,22 +23,22 @@ var SelfUpdateCheckDoneChan = make(chan bool, 1)
 func init() {
 	//goland:noinspection GoBoolExpressions
 	if buildinfo.InstallerTag == buildinfo.VersionUnknown {
-		log.Debug("Disabling self updater as this is not a release build")
+		log.Updates.Debug("Disabling self updater as this is not a release build")
 		return
 	}
 
 	go deleteOldExecutable()
 
 	go func() {
-		log.Debug("Checking for Installer Updates...")
+		log.Updates.Debug("Checking for installer updates...")
 
 		res, err := getGithubRelease(installerReleaseUrl, installerReleaseUrlFallback)
 		if err != nil {
-			log.Warn("Failed to check for self updates:", err)
+			log.Updates.Warn("Failed to check for self updates:", err)
 			SelfUpdateCheckDoneChan <- false
 		} else {
 			IsSelfOutdated = res.TagName != buildinfo.InstallerTag
-			log.Debug("Is self outdated?", IsSelfOutdated)
+			log.Updates.Debug("Installer update available:", IsSelfOutdated)
 			SelfUpdateCheckDoneChan <- true
 		}
 	}()
@@ -75,7 +75,7 @@ func UpdateSelf(download *Download) error {
 		return errors.New("Failed to get installer download link")
 	}
 
-	log.Debug("Updating self from", url)
+	log.Updates.Debug("Updating self from", url)
 
 	ownExePath, err := os.Executable()
 	if err != nil {
@@ -133,7 +133,7 @@ func deleteOldExecutable() {
 			break
 		}
 
-		log.Warn("Failed to remove old executable. Retrying in 1 second.", err)
+		log.Updates.Warn("Failed to remove old executable. Retrying in 1 second.", err)
 		time.Sleep(1 * time.Second)
 	}
 }
@@ -149,7 +149,7 @@ func RelaunchSelf() error {
 		argv = []string{}
 	}
 
-	log.Debug("Restarting self with exe", os.Args[0], "and args", argv)
+	log.Updates.Debug("Restarting installer", os.Args[0], "with args", argv)
 
 	proc, err := os.StartProcess(os.Args[0], argv, attr)
 	if err != nil {

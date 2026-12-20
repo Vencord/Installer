@@ -16,7 +16,7 @@ import (
 
 func existsFile(path string) bool {
 	_, err := os.Stat(path)
-	log.Debug("Checking if", path, "exists:", ternary(err == nil, "Yes", "No"))
+	log.Files.Debug("Checking if", path, "exists:", ternary(err == nil, "Yes", "No"))
 	return err == nil
 }
 

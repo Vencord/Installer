@@ -176,7 +176,7 @@ func killRunningInstance(_ *DiscordInstall, info *RunningDiscord) error {
 }
 
 func launchDetached(_ *DiscordInstall, info *RunningDiscord) error {
-	log.Info("Relaunching", info.exe, "with args", info.args)
+	log.Process.Info("Relaunching", info.exe, "with args", info.args)
 
 	cmd := exec.Command(info.exe, info.args...)
 	cmd.Dir = path.Dir(info.exe)

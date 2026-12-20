@@ -37,7 +37,7 @@ type app struct {
 
 	release          *ui.Signal[releaseInfo]
 	operation        *ui.Signal[*operation]
-	lastLog          string
+	lastLog          []log.Entry
 	dialog           *ui.Signal[*dialog]
 	acceptedOpenAsar bool
 }
@@ -73,7 +73,7 @@ func Run() {
 			Content:         ui.View(a.view),
 		})
 		if err := win.SetIcon(iconBytes); err != nil {
-			log.Warn("Failed to set application icon", err)
+			log.App.Warn("Failed to set application icon", err)
 		}
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if a.operation.Peek() != nil {
@@ -111,6 +111,8 @@ func (a *app) view() {
 		gap     = 20
 	)
 	size := c.Size()
+	tab := ui.NewSignal(0)
+	showInstalls := func() bool { return tab.Get() == 0 }
 	page := ui.ScrollView().Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.Padding(padding, 36), s.Gap(gap),
 	)
@@ -123,44 +125,54 @@ func (a *app) view() {
 		top := ui.Column().Style(s.Gap(gap))
 		top.Children(func() {
 			a.header()
-			ui.Show(func() bool { return a.release.Get().failure != "" }, a.githubError)
-			if installer.FilesDirErr != nil {
-				const title = "Failed to initialize Vencord data directory"
-				details := installer.FilesDirErr.Error()
-				callout(title, details+"\nResolve this error, then restart Vencord Installer.", red, bgRed, func() {
-					a.copyDiagnosticsButton(nil, title, details, "")
-				})
-				return
-			}
-
-			downloadNotice()
-			a.listHeader()
+			ui.Show(showInstalls, a.installHeader)
 		})
-		if installer.FilesDirErr != nil {
-			return
-		}
 
-		list := ui.ScrollView()
-		list.Children(func() { a.installList(list) })
+		panels := ui.TabPanels(tab, func() {
+			if installer.FilesDirErr == nil {
+				list := ui.ScrollView().Style(s.Grow(1))
+				list.Children(func() { a.installList(list) })
+			}
+		}, logView).Style(s.Gap(14))
+
 		bottom := ui.Column().Style(s.Gap(10), s.NoShrink(true))
 		bottom.Children(func() {
 			ui.Dynamic(func() {
 				if op := a.operation.Get(); op != nil {
 					op.view()
-				} else {
+				} else if showInstalls() && installer.FilesDirErr == nil {
 					a.actions()
 				}
 			})
-			a.footer()
+			a.footer(tab)
 		})
 
-		// Cap the list at the space left above the actions. At high zoom the page scrolls too.
-		list.Style(s.Height(func() s.Length {
+		// Cap the panel at the space left above the actions. At high zoom the page scrolls too.
+		panels.Style(s.Height(func() s.Length {
 			available := size.Get().Height - top.Size().Get().Height - bottom.Size().Get().Height
-			return s.Px(max(140, available-2*padding-2*gap))
+			minHeight := float32(140)
+			if !showInstalls() {
+				minHeight = 260
+			}
+			return s.Px(max(minHeight, available-2*padding-2*gap))
 		}))
 	})
 	ui.DialogFor(a.dialog, a.showDialog)
+}
+
+func (a *app) installHeader() {
+	ui.Show(func() bool { return a.release.Get().failure != "" }, a.githubError)
+	if installer.FilesDirErr != nil {
+		const title = "Failed to initialize Vencord data directory"
+		details := installer.FilesDirErr.Error()
+		callout(title, details+"\nResolve this error, then restart Vencord Installer.", red, bgRed, func() {
+			a.copyDiagnosticsButton(nil, title, details, nil)
+		})
+		return
+	}
+
+	downloadNotice()
+	a.listHeader()
 }
 
 func (a *app) waitForRelease(done <-chan error) {
@@ -214,7 +226,7 @@ func (a *app) githubError() {
 				a.release.Set(releaseInfo{})
 				a.waitForRelease(installer.FetchGithubRelease())
 			}).Disabled(a.busy)
-			a.copyDiagnosticsButton(nil, "Checking for Vencord updates", failure, "")
+			a.copyDiagnosticsButton(nil, "Checking for Vencord updates", failure, nil)
 			urlLink("Download help", downloadHelp)
 		})
 	})
@@ -224,7 +236,7 @@ func (a *app) header() {
 	ui.Row().Style(s.Gap(16), s.NoShrink(true)).Children(func() {
 		icon, err := ui.DecodeBitmapScaled(iconBytes, 256)
 		if err != nil {
-			log.Warn("Failed to load application icon", err)
+			log.App.Warn("Failed to load application icon", err)
 		} else {
 			ui.Image(icon).Style(s.Width(60), s.Height(60), s.NoShrink(true))
 		}
@@ -285,7 +297,7 @@ func metadata(info releaseInfo) {
 	}
 }
 
-func (a *app) footer() {
+func (a *app) footer(tab *ui.Signal[int]) {
 	c := ui.Current()
 	ui.Row().Style(small, s.Gap(9), s.Wrap(true)).Children(func() {
 		urlLink("vencord.dev", "https://vencord.dev")
@@ -301,6 +313,15 @@ func (a *app) footer() {
 		}).ContextMenu(folderMenu(dataDir)).Style(
 			small, s.Height(34), s.BorderWidth(0), s.PaddingX(6), s.TextColor(blue),
 		)
+
+		divider()
+		tabs := ui.Tabs(tab, "Installs", "Logs")
+		for i := range 2 {
+			tabs.Choice(i).Style(
+				small, s.Padding(8, 10), s.Cursor(s.CursorPointer),
+				s.TextColor(blue), s.Hover(s.Background(bg3)), s.Checked(s.TextColor(purple)),
+			)
+		}
 
 		ui.Dynamic(func() {
 			if c.Zoom() != 1 {

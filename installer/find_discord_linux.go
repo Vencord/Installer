@@ -57,14 +57,14 @@ func init() {
 			panic("VencordInstaller must not be run as the root user. Please rerun as normal user. Use sudo or doas to run as root.")
 		}
 
-		log.Debug("VencordInstaller was run with root privileges, actual user is", sudoUser)
-		log.Debug("Looking up HOME of", sudoUser)
+		log.App.Debug("VencordInstaller was run with root privileges, actual user is", sudoUser)
+		log.App.Debug("Looking up HOME of", sudoUser)
 
 		u, err := user.Lookup(sudoUser)
 		if err != nil {
-			log.Warn("Failed to lookup HOME", err)
+			log.App.Warn("Failed to lookup HOME", err)
 		} else {
-			log.Debug("Actual HOME is", u.HomeDir)
+			log.App.Debug("Actual HOME is", u.HomeDir)
 			_ = os.Setenv("HOME", u.HomeDir)
 		}
 	} else if os.Getuid() == 0 {
@@ -87,7 +87,7 @@ func parseDiscordNew(p, branch string, isFlatpak bool) *DiscordInstall {
 	entries, err := os.ReadDir(p)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			log.Warn("Error during readdir "+p+":", err)
+			log.Scan.Warn("Error during readdir "+p+":", err)
 		}
 		return nil
 	}
@@ -148,7 +148,6 @@ func parseDiscord(p, _ string) *DiscordInstall {
 	if isResourcesFolderValid(resources) {
 		isPatched = isResourcesFolderPatched(resources)
 	} else {
-		// log.Warn("Tried to parse invalid Location:", p)
 		return nil
 	}
 
@@ -167,7 +166,7 @@ func FindDiscords() []*DiscordInstall {
 		children, err := os.ReadDir(dir)
 		if err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
-				log.Warn("Error during readdir "+dir+":", err)
+				log.Scan.Warn("Error during readdir "+dir+":", err)
 			}
 			continue
 		}
@@ -180,7 +179,7 @@ func FindDiscords() []*DiscordInstall {
 
 			discordDir := path.Join(dir, name)
 			if discord := parseDiscord(discordDir, ""); discord != nil {
-				log.Debug("Found Discord install at ", discordDir)
+				log.Scan.Debug("Found Discord install at", discordDir)
 				discords = append(discords, discord)
 			}
 		}
@@ -192,7 +191,7 @@ func FindDiscords() []*DiscordInstall {
 			continue
 		}
 		if discord := parseDiscordNew(discordDir, getBranch(name), false); discord != nil {
-			log.Debug("Found Discord install at ", discordDir)
+			log.Scan.Debug("Found Discord install at", discordDir)
 			discords = append(discords, discord)
 		}
 	}
@@ -203,7 +202,7 @@ func FindDiscords() []*DiscordInstall {
 			continue
 		}
 		if discord := parseDiscordNew(discordDir, getBranch(name), true); discord != nil {
-			log.Debug("Found Discord install at ", discordDir)
+			log.Scan.Debug("Found Discord install at", discordDir)
 			discords = append(discords, discord)
 		}
 	}
@@ -219,20 +218,20 @@ func fixOwnership(p string) error {
 		return nil
 	}
 
-	log.Debug("Fixing Ownership of", p)
+	log.Files.Debug("Fixing Ownership of", p)
 
 	sudoUser := os.Getenv("SUDO_USER")
 	if sudoUser == "" {
 		panic("SUDO_USER was empty. This point should never be reached")
 	}
 
-	log.Debug("Looking up User", sudoUser)
+	log.Files.Debug("Looking up User", sudoUser)
 	u, err := user.Lookup(sudoUser)
 	if err != nil {
-		log.Error("Lookup failed:", err)
+		log.Files.Error("Lookup failed:", err)
 		return err
 	}
-	log.Debug("Lookup successful, Uid", u.Uid, "Gid", u.Gid)
+	log.Files.Debug("Lookup successful, Uid", u.Uid, "Gid", u.Gid)
 	// This conversion is safe because of the GOOS guard above
 	uid, _ := strconv.Atoi(u.Uid)
 	gid, _ := strconv.Atoi(u.Gid)
@@ -240,13 +239,13 @@ func fixOwnership(p string) error {
 	err = path.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
 		if err == nil {
 			err = os.Chown(path, uid, gid)
-			log.Debug("chown", u.Uid+":"+u.Gid, path+":", ternary(err == nil, "Success!", "Failed"))
+			log.Files.Debug("chown", u.Uid+":"+u.Gid, path+":", ternary(err == nil, "Success!", "Failed"))
 		}
 		return err
 	})
 
 	if err != nil {
-		log.Error("Failed to fix ownership:", err)
+		log.Files.Error("Failed to fix ownership:", err)
 	}
 	return err
 }

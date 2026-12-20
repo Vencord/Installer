@@ -6,49 +6,72 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"vencordinstaller/buildinfo"
 
 	"github.com/fatih/color"
 )
 
-type level int
+type Category string
 
 const (
-	levelDebug level = iota
-	levelInfo
-	levelWarn
-	levelError
-	levelFatal
+	App     Category = "App"
+	Scan    Category = "Scan"
+	Files   Category = "Files"
+	Updates Category = "Updates"
+	Patch   Category = "Patch"
+	Process Category = "Process"
 )
 
-var levelNames = map[level]string{
-	levelDebug: "DEBUG",
-	levelInfo:  "INFO",
-	levelWarn:  "WARN",
-	levelError: "ERROR",
-	levelFatal: "FATAL",
+type Level int
+
+const (
+	Debug Level = iota
+	Info
+	Warn
+	Error
+	Fatal
+)
+
+func (l Level) String() string {
+	return [...]string{"DEBUG", "INFO", "WARN", "ERROR", "FATAL"}[l]
 }
 
-var levelColors = map[level]*color.Color{
-	levelDebug: color.New(color.FgCyan),
-	levelInfo:  color.New(color.FgBlue),
-	levelWarn:  color.New(color.FgYellow),
-	levelError: color.New(color.FgRed),
-	levelFatal: color.New(color.FgHiRed),
+var levelColors = map[Level]*color.Color{
+	Debug: color.New(color.FgCyan),
+	Info:  color.New(color.FgBlue),
+	Warn:  color.New(color.FgYellow),
+	Error: color.New(color.FgRed),
+	Fatal: color.New(color.FgHiRed),
 }
+
+type Entry struct {
+	ID       int
+	Time     string
+	Level    Level
+	Category Category
+	Message  string
+}
+
+func (e Entry) String() string {
+	return fmt.Sprintf("%s %-5s [%s] %s", e.Time, e.Level, e.Category, e.Message)
+}
+
+const historyLimit = 2000
 
 var (
-	minLevel = levelInfo
+	minLevel = Info
 	mu       sync.Mutex
 	paused   int
 	buffered []string
-	capture  *strings.Builder
+	history  []Entry
+	lastID   int
 )
 
 func init() {
 	debug := slices.Contains(os.Args, "-debug") || slices.Contains(os.Args, "--debug")
 	if buildinfo.UiType == buildinfo.UiTypeGui || debug {
-		minLevel = levelDebug
+		minLevel = Debug
 	}
 }
 
@@ -79,44 +102,54 @@ func flushLocked() {
 	buffered = nil
 }
 
-func StartCapture() {
+func LastID() int {
 	mu.Lock()
 	defer mu.Unlock()
-	capture = &strings.Builder{}
+	return lastID
 }
 
-func Captured() string {
+// Since returns a read-only snapshot of the retained entries after id.
+func Since(id int) []Entry {
 	mu.Lock()
 	defer mu.Unlock()
-	if capture == nil {
-		return ""
+	if id >= lastID {
+		return nil
 	}
-	return capture.String()
+	count := min(lastID-id, len(history))
+	return slices.Clip(history[len(history)-count:])
 }
 
-func StopCapture() {
-	mu.Lock()
-	defer mu.Unlock()
-	capture = nil
-}
-
-func write(lvl level, a ...any) {
-	if lvl < minLevel {
+func (category Category) write(level Level, args ...any) {
+	if level < minLevel {
 		return
 	}
 
-	levelName := levelNames[lvl]
-	prefix := levelColors[lvl].Sprint(levelName + strings.Repeat(" ", len("error")-len(levelName)))
-	line := fmt.Sprintln(append([]any{prefix}, a...)...)
+	message := strings.TrimSuffix(fmt.Sprintln(args...), "\n")
 
 	mu.Lock()
 	defer mu.Unlock()
 
-	if capture != nil {
-		fmt.Fprintln(capture, append([]any{levelName}, a...)...)
+	lastID++
+	entry := Entry{
+		ID:       lastID,
+		Time:     time.Now().Format("15:04:05.000"),
+		Level:    level,
+		Category: category,
+		Message:  message,
+	}
+	if buildinfo.UiType == buildinfo.UiTypeGui {
+		history = append(history, entry)
+		if len(history) > historyLimit {
+			history = history[1:]
+		}
 	}
 
-	if paused > 0 && lvl < levelFatal {
+	prefix := levelColors[level].Sprintf("%-5s", level)
+	if minLevel == Debug {
+		prefix = fmt.Sprintf("%s %s [%s]", entry.Time, prefix, category)
+	}
+	line := prefix + " " + message + "\n"
+	if paused > 0 && level < Fatal {
 		buffered = append(buffered, line)
 		return
 	}
@@ -125,29 +158,25 @@ func write(lvl level, a ...any) {
 	_, _ = fmt.Fprint(os.Stderr, line)
 }
 
-func Debug(a ...any) {
-	write(levelDebug, a...)
+func (category Category) Debug(args ...any) {
+	category.write(Debug, args...)
 }
 
-func Info(a ...any) {
-	write(levelInfo, a...)
+func (category Category) Info(args ...any) {
+	category.write(Info, args...)
 }
 
-func Warn(a ...any) {
-	write(levelWarn, a...)
+func (category Category) Warn(args ...any) {
+	category.write(Warn, args...)
 }
 
-func Error(a ...any) {
-	write(levelError, a...)
-}
-
-func Fatal(a ...any) {
-	write(levelFatal, a...)
-	os.Exit(1)
+func (category Category) Error(args ...any) {
+	category.write(Error, args...)
 }
 
 func FatalIfErr(err error) {
 	if err != nil {
-		Fatal(err)
+		App.write(Fatal, err)
+		os.Exit(1)
 	}
 }

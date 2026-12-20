@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"vencordinstaller/buildinfo"
 	"vencordinstaller/installer"
+	"vencordinstaller/log"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -69,11 +70,10 @@ func (a *app) actionError(target *installer.DiscordInstall, kind action, err err
 	a.dialog.Set(d)
 }
 
-// Paths may contain spaces. Keep the error after the colon, including on Windows.
-var privatePath = regexp.MustCompile(`(?m)(^|[\s"'(=])([A-Za-z]:)?[/\\][^:\n]*(:[^ \n][^:\n]*)*`)
+var homeUser = regexp.MustCompile(`(?i)([/\\](?:home|users)[/\\])[^/\\:\r\n"]+`)
 var queryString = regexp.MustCompile(`\?[^\s"]+`)
 
-func (a *app) copyDiagnosticsButton(target *installer.DiscordInstall, title, details, logs string) {
+func (a *app) copyDiagnosticsButton(target *installer.DiscordInstall, title, details string, logs []log.Entry) {
 	iconButton("content_copy", "Copy diagnostics", func() {
 		info := a.release.Peek()
 		var report strings.Builder
@@ -86,15 +86,24 @@ func (a *app) copyDiagnosticsButton(target *installer.DiscordInstall, title, det
 		}
 		fmt.Fprintln(&report, title)
 		fmt.Fprintln(&report, details)
-		for line := range strings.SplitSeq(logs, "\n") {
-			if line != "" && !strings.HasPrefix(line, "DEBUG") && !strings.Contains(line, "with args") {
-				fmt.Fprintln(&report, line)
-			}
-		}
-
-		text := privatePath.ReplaceAllString(report.String(), "${1}<path>")
-		text = queryString.ReplaceAllString(text, "?<redacted>")
-		ui.Current().WriteClipboard(text)
+		ui.Current().WriteClipboard(clipboardText(report.String(), logs, log.Info))
 		ui.Current().Toast("Diagnostics copied")
-	}).Tooltip("Copy versions, error and relevant logs with paths removed")
+	}).Tooltip("Copy versions, error and relevant logs with usernames hidden")
+}
+
+func clipboardText(header string, entries []log.Entry, minLevel log.Level) string {
+	var report strings.Builder
+	report.WriteString(header)
+	for _, entry := range entries {
+		if entry.Level < minLevel || strings.Contains(entry.Message, "with args") {
+			continue
+		}
+		fmt.Fprintln(&report, entry)
+	}
+
+	text := homeUser.ReplaceAllString(report.String(), "${1}<user>")
+	if user := os.Getenv("SUDO_USER"); user != "" {
+		text = strings.ReplaceAll(text, " "+user+"\n", " <user>\n")
+	}
+	return queryString.ReplaceAllString(text, "?<redacted>")
 }

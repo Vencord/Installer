@@ -13,6 +13,7 @@ import (
 	path "path/filepath"
 	"runtime"
 	"vencordinstaller/installer"
+	"vencordinstaller/log"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -24,7 +25,7 @@ type dialog struct {
 	message   string
 	details   string
 	target    *installer.DiscordInstall
-	logs      string
+	logs      []log.Entry
 	support   string
 	extra     func()
 	confirm   string

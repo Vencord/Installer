@@ -32,7 +32,7 @@ func parseDiscord(p, branch string) *DiscordInstall {
 	entries, err := os.ReadDir(p)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			log.Warn("Error during readdir "+p+":", err)
+			log.Scan.Warn("Error during readdir "+p+":", err)
 		}
 		return nil
 	}
@@ -74,14 +74,14 @@ func FindDiscords() []*DiscordInstall {
 
 	appData := os.Getenv("LOCALAPPDATA")
 	if appData == "" {
-		log.Error("%LOCALAPPDATA% is empty???????")
+		log.Scan.Error("%LOCALAPPDATA% is empty")
 		return discords
 	}
 
 	for branch, dirname := range windowsNames {
 		p := path.Join(appData, dirname)
 		if discord := parseDiscord(p, branch); discord != nil {
-			log.Debug("Found Discord install at ", p)
+			log.Scan.Debug("Found Discord install at", p)
 			discords = append(discords, discord)
 		}
 	}
@@ -94,7 +94,7 @@ func preparePatch(di *DiscordInstall) {
 
 	info := di.findRunningInstance()
 	if info == nil {
-		log.Debug("No running Discord process found for", di.Path)
+		log.Process.Debug("No running Discord process found for", di.Path)
 		return
 	}
 
@@ -102,9 +102,9 @@ func preparePatch(di *DiscordInstall) {
 		di.relaunchInfo = info
 	}
 
-	log.Debug("Stopping running Discord instance at", di.Path, "pids:", info.pids)
+	log.Process.Debug("Stopping running Discord instance at", di.Path, "pids:", info.pids)
 	if err := killRunningInstance(di, info); err != nil {
-		log.Warn("Failed to stop Discord:", err)
+		log.Process.Warn("Failed to stop Discord:", err)
 	}
 }
 

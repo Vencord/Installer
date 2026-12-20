@@ -69,7 +69,7 @@ func FindDiscords() []*DiscordInstall {
 				MacDiscordScanDenied = true
 			}
 			if !os.IsNotExist(err) {
-				log.Warn("Failed to list Discord installs:", err)
+				log.Scan.Warn("Failed to list Discord installs:", err)
 			}
 		}
 
@@ -81,7 +81,7 @@ func FindDiscords() []*DiscordInstall {
 
 			p := path.Join(dir, entry.Name(), dirname)
 			if discord := parseDiscord(p, branch); discord != nil {
-				log.Debug("Found Discord Install at", p)
+				log.Scan.Debug("Found Discord install at", p)
 				discords = append(discords, discord)
 				foundInSupport = true
 			}
@@ -94,7 +94,7 @@ func FindDiscords() []*DiscordInstall {
 		for _, base := range applications {
 			p := path.Join(base, dirname)
 			if discord := parseDiscord(p, branch); discord != nil {
-				log.Debug("Found Discord Install at", p)
+				log.Scan.Debug("Found Discord install at", p)
 				discords = append(discords, discord)
 			}
 		}

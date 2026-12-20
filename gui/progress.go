@@ -5,7 +5,9 @@ package gui
 import (
 	"context"
 	"errors"
-	"time"
+	"fmt"
+	"slices"
+	"strings"
 	"vencordinstaller/installer"
 	"vencordinstaller/log"
 
@@ -14,6 +16,7 @@ import (
 )
 
 type operation struct {
+	logStart      int
 	downloadLabel string
 	stage         string
 	download      *installer.Download
@@ -25,17 +28,25 @@ func (a *app) run(op *operation, work func() error, done func(error)) {
 		op.download = installer.NewDownload()
 	}
 	c.CloseToast("")
-	log.StartCapture()
+	op.logStart = log.LastID()
 	a.operation.Set(op)
 	go func() {
 		err := work()
 		c.Post(func() {
-			a.lastLog = log.Captured()
-			log.StopCapture()
+			a.lastLog = log.Since(op.logStart)
 			a.operation.Set(nil)
 			if errors.Is(err, context.Canceled) {
+				log.Updates.Info("Download cancelled")
 				c.Toast("Download cancelled")
 				return
+			}
+			if err != nil {
+				logged := slices.ContainsFunc(a.lastLog, func(entry log.Entry) bool {
+					return entry.Level == log.Error && entry.Message == err.Error()
+				})
+				if !logged {
+					log.App.Error(op.stage+":", err)
+				}
 			}
 			done(err)
 		})
@@ -43,8 +54,7 @@ func (a *app) run(op *operation, work func() error, done func(error)) {
 }
 
 func (op *operation) view() {
-	c := ui.Current()
-	downloading := ui.NewSignal(false)
+	downloading := ui.NewSignal(op.download != nil && op.download.CanCancel())
 	label := func() string {
 		if downloading.Get() {
 			return op.downloadLabel
@@ -54,19 +64,20 @@ func (op *operation) view() {
 	details := ui.NewSignal("")
 	expanded := ui.NewSignal(false)
 
-	var stop func()
-	var tick func()
-	tick = func() {
-		stop = c.After(100*time.Millisecond, tick)
-		if expanded.Peek() {
-			details.Set(log.Captured())
+	lastID := op.logStart
+	poll(func() {
+		if id := log.LastID(); expanded.Peek() && id != lastID {
+			lastID = id
+			var text strings.Builder
+			for _, entry := range log.Since(op.logStart) {
+				fmt.Fprintln(&text, entry)
+			}
+			details.Set(text.String())
 		}
 		if op.download != nil {
 			downloading.Set(op.download.CanCancel())
 		}
-	}
-	tick()
-	ui.OnCleanup(func() { stop() })
+	})
 
 	panel := ui.Column().Style(s.Gap(10), s.NoShrink(true))
 	panel.Children(func() {

@@ -185,10 +185,10 @@ func launchDetached(_ *DiscordInstall, info *RunningDiscord) error {
 	var cmd *exec.Cmd
 	if info.flatpak != "" {
 		args := append([]string{"run", info.flatpak}, info.args...)
-		log.Info("Relaunching Flatpak", info.flatpak, "with args", info.args)
+		log.Process.Info("Relaunching Flatpak", info.flatpak, "with args", info.args)
 		cmd = exec.Command("flatpak", args...)
 	} else {
-		log.Info("Relaunching", info.exe, "with args", info.args)
+		log.Process.Info("Relaunching", info.exe, "with args", info.args)
 		cmd = exec.Command(info.exe, info.args...)
 		cmd.Dir = path.Dir(info.exe)
 	}

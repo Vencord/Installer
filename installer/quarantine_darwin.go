@@ -33,14 +33,14 @@ func (di *DiscordInstall) withQuarantinePreserved(patch func() error) error {
 
 	bundle, err := os.Open(bundlePath)
 	if err != nil {
-		log.Warn("Failed to open Discord bundle to check quarantine:", err)
+		log.Patch.Warn("Failed to open Discord bundle to check quarantine:", err)
 		return patch()
 	}
 	defer bundle.Close()
 
 	before, err := isQuarantined(bundle)
 	if err != nil {
-		log.Warn("Failed to check quarantine before patching", di.Path, err)
+		log.Patch.Warn("Failed to check quarantine before patching", di.Path, err)
 		return patch()
 	}
 
@@ -50,13 +50,13 @@ func (di *DiscordInstall) withQuarantinePreserved(patch func() error) error {
 
 	after, err := isQuarantined(bundle)
 	if err != nil {
-		log.Warn("Failed to check quarantine after patching", di.Path, err)
+		log.Patch.Warn("Failed to check quarantine after patching", di.Path, err)
 		return nil
 	}
 	if !before && after {
 		err := unix.Fremovexattr(int(bundle.Fd()), quarantineAttribute)
 		if err != nil && err != unix.ENOATTR {
-			log.Warn("Failed to clear quarantine added while patching", di.Path, err)
+			log.Patch.Warn("Failed to clear quarantine added while patching", di.Path, err)
 		}
 	}
 	return nil

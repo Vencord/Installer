@@ -34,7 +34,7 @@ func killUnixProcess(pid int) {
 
 	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
 		if !errors.Is(err, syscall.ESRCH) {
-			log.Debug("Failed to send SIGTERM to pid", pid, ":", err)
+			log.Process.Debug("Failed to send SIGTERM to pid", pid, ":", err)
 		}
 		return
 	}
@@ -43,7 +43,7 @@ func killUnixProcess(pid int) {
 		return
 	}
 
-	log.Debug("Force-killing Discord pid", pid)
+	log.Process.Debug("Force-killing Discord pid", pid)
 	_ = syscall.Kill(pid, syscall.SIGKILL)
 	waitForPidExit(pid, 2*time.Second)
 }

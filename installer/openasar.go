@@ -38,20 +38,20 @@ func (di *DiscordInstall) IsOpenAsar() (retBool bool) {
 	}
 
 	defer func() {
-		log.Debug("Checking if", di.Path, "is using OpenAsar:", retBool)
+		log.Scan.Debug("Checking if", di.Path, "is using OpenAsar:", retBool)
 		di.isOpenAsar = &retBool
 	}()
 
 	asarFile, err := findAsarFile(di.resourcesPath)
 	if err != nil {
-		log.Error(err.Error())
+		log.Scan.Error(err.Error())
 		return false
 	}
 
 	b, err := io.ReadAll(asarFile)
 	_ = asarFile.Close()
 	if err != nil {
-		log.Error(err.Error())
+		log.Scan.Error(err.Error())
 		return false
 	}
 
@@ -68,7 +68,7 @@ func (di *DiscordInstall) InstallOpenAsar(download *Download) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	log.Info("Downloading OpenAsar")
+	log.Updates.Info("Downloading OpenAsar")
 	if err := download.fetch(openAsarDownloadLink, tmp, 0); err != nil {
 		_ = tmp.Close()
 		return err

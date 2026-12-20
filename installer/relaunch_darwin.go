@@ -117,13 +117,13 @@ func launchDetached(di *DiscordInstall, info *RunningDiscord) error {
 			openArgs = append(openArgs, info.args...)
 		}
 
-		log.Info("Relaunching", di.Path, "with args", info.args)
+		log.Process.Info("Relaunching", di.Path, "with args", info.args)
 		if err := exec.Command("open", openArgs...).Run(); err == nil {
 			return nil
 		}
 	}
 
-	log.Info("Relaunching", info.exe, "with args", info.args)
+	log.Process.Info("Relaunching", info.exe, "with args", info.args)
 	cmd := exec.Command(info.exe, info.args...)
 	cmd.Dir = path.Dir(info.exe)
 	cmd.SysProcAttr = &syscall.SysProcAttr{

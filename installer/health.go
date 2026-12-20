@@ -39,7 +39,7 @@ func (di *DiscordInstall) InstallIssue() string {
 		id := getFlatpakAppId(di.Path)
 		access, err := exec.CommandContext(ctx, "flatpak", "info", "--file-access="+filesDir, id).Output()
 		if err != nil {
-			log.Warn("Failed to check Flatpak access", err)
+			log.Scan.Warn("Failed to check Flatpak access", err)
 		} else if strings.TrimSpace(string(access)) == "hidden" {
 			return "Discord Flatpak cannot read Vencord's files. Repair will grant access."
 		}
