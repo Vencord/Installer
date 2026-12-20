@@ -106,56 +106,45 @@ func (a *app) view() {
 		})
 	}
 
-	const (
-		padding = 22
-		gap     = 16
-	)
 	size := c.Size()
 	tab := ui.NewSignal(0)
 	showInstalls := func() bool { return tab.Get() == 0 }
-	page := ui.ScrollView().Style(
-		s.Width(s.Fill), s.Height(s.Fill), s.Padding(padding, 28), s.Gap(gap),
-	)
+	page := ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill))
 	if installer.FilesDirErr == nil {
 		page.OnFileDrop(a.addLocations)
 	}
 	zoomShortcuts(page)
 	page.Focusable().FocusRing(false).Focus()
 	page.Children(func() {
-		top := ui.Column().Style(s.Gap(gap))
-		top.Children(func() {
+		// Fill the window, but let the whole page scroll at high zoom.
+		ui.Column().Style(
+			s.MinHeight(func() float32 { return size.Get().Height }),
+			s.Padding(22, 28), s.Gap(16),
+		).Children(func() {
 			a.header()
 			ui.Show(showInstalls, a.installHeader)
-		})
 
-		panels := ui.TabPanels(tab, func() {
-			if installer.FilesDirErr == nil {
-				list := ui.ScrollView().Style(s.Grow(1))
-				list.Children(func() { a.installList(list) })
-			}
-		}, logView).Style(s.Gap(14))
-
-		bottom := ui.Column().Style(s.Gap(10), s.NoShrink(true))
-		bottom.Children(func() {
-			ui.Dynamic(func() {
-				if op := a.operation.Get(); op != nil {
-					op.view()
-				} else if showInstalls() && installer.FilesDirErr == nil {
-					a.actions()
+			ui.TabPanels(tab, func() {
+				if installer.FilesDirErr == nil {
+					list := ui.ScrollView().Style(s.Grow(1))
+					list.Children(func() { a.installList(list) })
 				}
-			})
-			a.footer(tab)
-		})
+			}, logView).Style(
+				s.Gap(14), s.Basis(0), s.MinHeight(140),
+				s.When(func() bool { return !showInstalls() }, s.MinHeight(260)),
+			)
 
-		// Cap the panel at the space left above the actions. At high zoom the page scrolls too.
-		panels.Style(s.Height(func() s.Length {
-			available := size.Get().Height - top.Size().Get().Height - bottom.Size().Get().Height
-			minHeight := float32(140)
-			if !showInstalls() {
-				minHeight = 260
-			}
-			return s.Px(max(minHeight, available-2*padding-2*gap))
-		}))
+			ui.Column().Style(s.Gap(10), s.NoShrink(true)).Children(func() {
+				ui.Dynamic(func() {
+					if op := a.operation.Get(); op != nil {
+						op.view()
+					} else if showInstalls() && installer.FilesDirErr == nil {
+						a.actions()
+					}
+				})
+				a.footer(tab)
+			})
+		})
 	})
 	ui.DialogFor(a.dialog, a.showDialog)
 }
@@ -213,7 +202,7 @@ func downloadNotice() {
 			})
 		})
 		notice.Panel(func(panel ui.Element) {
-			panel.Style(s.Padding(0, 16, 14))
+			panel.Style(s.Padding(6, 16, 14))
 			ui.Text("If you downloaded Vencord from another source, delete or uninstall it immediately, run a malware scan, and change your Discord password.").Style(small)
 		})
 	})
