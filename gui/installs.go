@@ -156,7 +156,8 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 	if d.IsFlatpak {
 		name += " (Flatpak)"
 	}
-	row := ui.RadioBase(a.selected, d).Label(name).Disabled(a.busy).Style(
+	row := ui.RadioBase(a.selected, d).Label(name).Disabled(a.busy).FocusRingOffset(-2)
+	row.Style(
 		s.MinHeight(70), s.Padding(10, 20, 10, 4), s.Gap(14), s.NoShrink(true), s.Radius(7),
 		s.Hover(s.Background(bgCurrent)), s.Cursor(s.CursorPointer), colorTransition,
 		s.Checked(s.Background(purple.Alpha(0.10))),
