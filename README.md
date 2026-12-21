@@ -2,7 +2,7 @@
 
 The Vencord Installer allows you to install [Vencord, the cutest Discord Desktop client mod](https://vencord.dev)
 
-<img width="1777" height="1144" alt="Screenshot From 2026-11-27 17-57-05" src="https://github.com/user-attachments/assets/8d439d1f-b6c9-40f0-9008-e0d8fddf8a44" />
+<img width="1897" height="1206" alt="image" src="https://github.com/user-attachments/assets/99014793-3770-4583-8dbc-500bdda3fdbd" />
 
 ## Usage
 
@@ -15,7 +15,7 @@ See https://vencord.dev/download
 - [Go](https://go.dev/doc/install) >= 1.27.3
 - Windows: 10+
 - macOS: 13+
-- Linux: GTK 4.14+ ~ `libgtk-4-1` (debian) / `gtk4` (fedora)
+- Linux: `GTK 4.14+` ~ `libgtk-4-1` (debian) / `gtk4` (fedora)
 
 ### Building
 
