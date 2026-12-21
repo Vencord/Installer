@@ -189,11 +189,15 @@ func supportLink(url string) {
 	})
 }
 
-func callout(title, message string, accent, background s.Color, extra func()) {
-	ui.Column().Style(
+func calloutBase(accent, background s.Color) ui.Element {
+	return ui.Column().Style(
 		s.Background(background), s.BorderColor(accent), s.BorderWidth(2),
 		s.Padding(12, 16), s.Gap(8), s.Radius(12), s.NoShrink(true),
-	).Children(func() {
+	)
+}
+
+func callout(title, message string, accent, background s.Color, extra func()) {
+	calloutBase(accent, background).Children(func() {
 		ui.Text(title).Style(body, semibold, s.TextColor(accent))
 		ui.Text(message).Style(body, s.TextColor(fg1))
 		if extra != nil {

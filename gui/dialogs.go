@@ -82,10 +82,10 @@ func (a *app) showDialog(d *dialog, panel ui.Element) {
 	})
 }
 
-const fullDiskAccessNotice = "Open Full Disk Access in System Settings.\n\n" +
-	"If Vencord Installer is already listed, select it and click (-) to REMOVE it. " +
-	"Just toggling the switch won't work.\n" +
+const fullDiskAccessRetry = "If Vencord Installer is already listed, remove it (-). Just toggling the switch won't work.\n" +
 	"Click (+) to add it back, enable access, then restart the installer."
+
+const fullDiskAccessNotice = "Open Full Disk Access in System Settings.\n\n" + fullDiskAccessRetry
 
 func fullDiskAccessButton() {
 	button("Open Settings", blue, func() {

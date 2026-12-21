@@ -22,6 +22,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+const (
+	installRowMinHeight  = 70
+	installRowStackWidth = 600
+)
+
 func (a *app) refresh() *installer.DiscordInstall {
 	previous := a.selected.Peek()
 	installs := installer.FindDiscords()
@@ -87,14 +92,23 @@ func (a *app) listHeader() {
 	})
 }
 
+func scanDeniedNotice() {
+	const message = fullDiskAccessRetry + "\n" +
+		"If it's not listed, add Vencord Installer with (+), enable access, then click Refresh."
+
+	calloutBase(red, bgRed).Children(func() {
+		ui.Row().Style(s.Gap(10), s.Wrap(true)).Children(func() {
+			ui.Text("Full Disk Access needed to find all Discord installs").Style(body, semibold, s.TextColor(red))
+			ui.Spacer()
+			fullDiskAccessButton()
+		})
+		ui.Text(message).Style(body, s.TextColor(fg1))
+	})
+}
+
 func (a *app) installList(list ui.Element) {
 	ui.Shortcut(0, ui.KeyUp, func() { a.moveSelection(-1) })
 	ui.Shortcut(0, ui.KeyDown, func() { a.moveSelection(1) })
-	ui.Show(a.scanDenied, func() {
-		callout("Permission denied while looking for Discord",
-			fullDiskAccessNotice+"\n\nIf it's not listed, add Vencord Installer with (+), enable access, then click Refresh.",
-			red, bgRed, fullDiskAccessButton)
-	})
 	ui.Dynamic(func() {
 		installs := a.installs.Get()
 		if len(installs) == 0 && !a.scanDenied.Get() {
@@ -158,7 +172,7 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 	}
 	row := ui.RadioBase(a.selected, d).Label(name).Disabled(a.busy).FocusRingOffset(-2)
 	row.Style(
-		s.MinHeight(70), s.Padding(10, 20, 10, 4), s.Gap(14), s.NoShrink(true), s.Radius(7),
+		s.MinHeight(installRowMinHeight), s.Padding(10, 20, 10, 4), s.Gap(14), s.NoShrink(true), s.Radius(7),
 		s.Hover(s.Background(bgCurrent)), s.Cursor(s.CursorPointer), colorTransition,
 		s.Checked(s.Background(purple.Alpha(0.10))),
 	)
@@ -170,7 +184,7 @@ func (a *app) installRow(list ui.Element, d *installer.DiscordInstall) {
 		channelIcon(d.Branch)
 		ui.Row().Style(
 			s.Grow(1), s.MinWidth(0), s.Gap(14),
-			s.When(func() bool { return size.Get().Width < 600 },
+			s.When(func() bool { return size.Get().Width < installRowStackWidth },
 				s.Direction(s.Vertical), s.Align(s.Stretch), s.Gap(5)),
 		).Children(func() {
 			ui.Column().Style(s.Gap(5), s.Grow(1), s.MinWidth(0)).Children(func() {

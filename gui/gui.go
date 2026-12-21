@@ -130,8 +130,16 @@ func (a *app) view() {
 					list.Children(func() { a.installList(list) })
 				}
 			}, logView).Style(
-				s.Gap(14), s.Basis(0), s.MinHeight(140),
-				s.When(func() bool { return !showInstalls() }, s.MinHeight(260)),
+				s.Gap(14), s.Basis(0),
+				s.MinHeight(func() float32 {
+					if !showInstalls() {
+						return 260
+					}
+					if a.scanDenied.Get() && size.Get().Width >= installRowStackWidth {
+						return installRowMinHeight
+					}
+					return 2 * installRowMinHeight
+				}),
 			)
 
 			ui.Column().Style(s.Gap(10), s.NoShrink(true)).Children(func() {
@@ -161,6 +169,7 @@ func (a *app) installHeader() {
 	}
 
 	downloadNotice()
+	ui.Show(a.scanDenied, scanDeniedNotice)
 	a.listHeader()
 }
 
