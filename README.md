@@ -12,9 +12,10 @@ See https://vencord.dev/download
 
 ### Prerequisites
 
-Install [Go](https://go.dev/doc/install) 1.27.3 or later. Both the CLI and the native [MyGo](https://mygo.run) GUI build with CGO disabled.
-
-The GUI runs on Windows 10 or later, macOS 13 or later, and Linux with GTK 4.14 or later (`libgtk-4-1` on Debian and Ubuntu, `gtk4` on Fedora and Arch Linux). The CLI does not need GTK.
+- [Go](https://go.dev/doc/install) >= 1.27.3
+- Windows: 10+
+- macOS: 13+
+- Linux: GTK 4.14+ ~ `libgtk-4-1` (debian) / `gtk4` (fedora)
 
 ### Building
 
@@ -24,14 +25,12 @@ The GUI runs on Windows 10 or later, macOS 13 or later, and Linux with GTK 4.14 
 go mod tidy
 ```
 
-Building with `make` is preferred, as it sets some variables and passes other useful build flags. But if you prefer not installing `make`, you can also build without it.
+Build with `make` if you can. It injects git version info and sets useful build flags. Raw `go build` works too if you just want a working binary without installing make.
 
 #### Build the GUI
 
-- With make: `make GUI=1`
-- Without make: `go build`
+`make` or `go build`
 
 #### Build the CLI
 
-- With make: `make`
-- Without make: `go build -tags cli`
+`make CLI=1` or `go build -tags cli`
