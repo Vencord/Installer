@@ -9,14 +9,14 @@ HASH 		:= $(shell git rev-parse --short HEAD | xargs)
 # "Developer ID Application: <name> (<team-id>)" or "-"
 IDENTITY 	?= -
 
-GUI 		?= 0
+CLI 		?= 0
 DMG 		?= 0
 
 LDFLAGS 	?= -s -w -X 'vencordinstaller/buildinfo.InstallerGitHash=$(HASH)' -X 'vencordinstaller/buildinfo.InstallerTag=$(VERSION)'
 TAGS    	?= static
 POSTFIX 	:=
 
-ifeq ($(GUI),0)
+ifeq ($(CLI),1)
 TAGS 		+= cli
 POSTFIX 	:= Cli
 else ifeq ($(PLATFORM),windows)
@@ -53,7 +53,9 @@ ifeq ($(ARCH),universal)
 		-output build/installer-universal
 	rm build/installer-amd64 build/installer-arm64
 endif # ARCH
-ifeq ($(GUI),1)
+ifeq ($(CLI),1)
+	mv build/installer-$(ARCH) build/VencordInstallerCli-$(PLATFORM)
+else # CLI
 	rm -rf build/VencordInstaller.app
 	cp -R macos/VencordInstaller.app build/VencordInstaller.app
 	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" build/VencordInstaller.app/Contents/Info.plist
@@ -82,9 +84,7 @@ endif
 		build/VencordInstaller.dmg \
 		build/VencordInstaller.app
 endif # DMG
-else # GUI
-	mv build/installer-$(ARCH) build/VencordInstallerCli-$(PLATFORM)
-endif # GUI
+endif # CLI
 
 else ifeq ($(PLATFORM),windows) # PLATFORM
 	go-winres make --product-version "git-tag"
@@ -121,16 +121,16 @@ clean:
 
 help:
 	@printf '%s\n' \
-		'Usage: make <target> [OPTIONS]' \
+		'Usage: make [target] [OPTIONS]' \
 		'' \
 		'Targets:' \
 		'  help     Show this help page' \
-		'  build    Build the project (default)' \
+		'  build    Build the installer (default target)' \
 		'  test     Run go vet and gopls checks (including hints)' \
 		'  clean    Remove build artifacts' \
 		'' \
 		'Options:' \
-		'  GUI=1       Build with GUI support' \
+		'  CLI=1       Build the CLI instead of the default GUI' \
 		'  DMG=1       Build DMG for macOS' \
 		'  PLATFORM=<os>    Target platform (darwin, windows, linux)' \
 		'  ARCH=<arch>      Target architecture (amd64, arm64, 386, universal (macOS only))' \
@@ -139,6 +139,6 @@ help:
 		'' \
 		'Examples:' \
 		'  make clean' \
-		'  make PLATFORM=universal GUI=1' \
+		'  make PLATFORM=darwin ARCH=universal' \
 		'  make PLATFORM=linux ARCH=amd64' \
-		'  make GUI=1 VERSION="1.0.0"'
+		'  make CLI=1 VERSION="1.0.0"'

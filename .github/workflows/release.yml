@@ -24,10 +24,10 @@ jobs:
           go-version: "1.27"
 
       - name: Build CLI
-        run: make
+        run: make CLI=1
 
       - name: Build GUI
-        run: make GUI=1
+        run: make
 
       - name: Upload artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -74,8 +74,8 @@ jobs:
 
       - name: Build
         run: |
-          make ARCH=universal
-          make ARCH=universal GUI=1 DMG=1 IDENTITY="${{ secrets.APPLE_IDENTITY_NAME }}" VERSION=${{ env.VERSION }}
+          make ARCH=universal CLI=1
+          make ARCH=universal DMG=1 IDENTITY="${{ secrets.APPLE_IDENTITY_NAME }}" VERSION=${{ env.VERSION }}
 
       - name: Codesign
         run: |
@@ -123,8 +123,8 @@ jobs:
       - name: Build
         shell: msys2 {0}
         run: |
-          make GUI=1 VERSION=${{ env.VERSION }}
-          make ARCH=386 VERSION=${{ env.VERSION }}
+          make VERSION=${{ env.VERSION }}
+          make ARCH=386 CLI=1 VERSION=${{ env.VERSION }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
