@@ -105,7 +105,27 @@ func (di *DiscordInstall) Patch(download *Download, repair bool) error {
 
 	log.Patch.Info("Patching " + di.Path + "...")
 	preparePatch(di)
-	return di.withQuarantinePreserved(di.injectVencord)
+
+	settingsPath := di.launcherSettingsPath()
+	settings, err := appLauncherSettings(settingsPath)
+	if err != nil {
+		return err
+	}
+
+	if err := di.withQuarantinePreserved(di.injectVencord); err != nil {
+		return err
+	}
+
+	if settings != nil {
+		log.Patch.Info("Switching Discord from Phoenix to the classic app")
+		if err := os.WriteFile(settingsPath, settings, 0644); err != nil {
+			return err
+		}
+		di.switchedFromPhoenix = true
+	}
+
+	log.Patch.Info("Successfully patched", di.Path)
+	return nil
 }
 
 func (di *DiscordInstall) injectVencord() error {
@@ -123,7 +143,6 @@ func (di *DiscordInstall) injectVencord() error {
 		return err
 	}
 
-	log.Patch.Info("Successfully patched", di.Path)
 	di.IsPatched = true
 
 	if di.IsFlatpak {

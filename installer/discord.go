@@ -12,7 +12,9 @@ type DiscordInstall struct {
 	IsFlatpak     bool
 	resourcesPath string // app-{VERSION}/resources
 	isOpenAsar    *bool
-	relaunchInfo  *RunningDiscord
+
+	relaunchInfo        *RunningDiscord
+	switchedFromPhoenix bool
 }
 
 var branches = []string{"canary", "development", "ptb"}

@@ -85,13 +85,20 @@ func (di *DiscordInstall) ClearPendingRelaunch() {
 	di.relaunchInfo = nil
 }
 
+func (di *DiscordInstall) relaunchInstance(info *RunningDiscord) error {
+	if di.switchedFromPhoenix {
+		return di.Launch()
+	}
+	return launchDetached(di, info)
+}
+
 func (di *DiscordInstall) RelaunchKilled() (bool, error) {
 	info := di.relaunchInfo
 	di.relaunchInfo = nil
 	if info == nil || (info.exe == "" && info.flatpak == "") {
 		return false, nil
 	}
-	return true, launchDetached(di, info)
+	return true, di.relaunchInstance(info)
 }
 
 func (di *DiscordInstall) Relaunch(fallback *RunningDiscord) error {
@@ -101,12 +108,12 @@ func (di *DiscordInstall) Relaunch(fallback *RunningDiscord) error {
 			return err
 		}
 		if info.exe != "" || info.flatpak != "" {
-			return launchDetached(di, info)
+			return di.relaunchInstance(info)
 		}
 	}
 
 	if fallback != nil && (fallback.exe != "" || fallback.flatpak != "") {
-		return launchDetached(di, fallback)
+		return di.relaunchInstance(fallback)
 	}
 
 	return errors.New("Could not find a running Discord process to relaunch")

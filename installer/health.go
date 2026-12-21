@@ -20,6 +20,16 @@ func (di *DiscordInstall) InstallIssue() string {
 	if !di.IsPatched {
 		return ""
 	}
+
+	settings, err := appLauncherSettings(di.launcherSettingsPath())
+	if err != nil {
+		log.Scan.Warn("Failed to read Discord launcher settings:", err)
+		return "Could not read Discord's launcher settings."
+	}
+	if settings != nil {
+		return "Vencord doesn't support Discord Phoenix. Repair will switch back to the classic app."
+	}
+
 	if !IsDevInstall && !BuildsComplete() {
 		return "Some Vencord files are missing or empty. Repair will download a fresh copy."
 	}
