@@ -4,7 +4,7 @@ PLATFORM 	?= $(shell go env GOOS)
 ARCH		?= $(shell go env GOARCH)
 
 VERSION 	?= $(shell git describe --tags --abbrev=0)
-HASH 		:= $(shell git rev-parse --short HEAD | xargs)
+HASH 		?= $(shell git rev-parse --short HEAD)
 
 # "Developer ID Application: <name> (<team-id>)" or "-"
 IDENTITY 	?= -
@@ -12,7 +12,9 @@ IDENTITY 	?= -
 CLI 		?= 0
 DMG 		?= 0
 
-LDFLAGS 	?= -s -w -X 'vencordinstaller/buildinfo.InstallerGitHash=$(HASH)' -X 'vencordinstaller/buildinfo.InstallerTag=$(VERSION)'
+LDFLAGS 	?= -s -w \
+	-X 'vencordinstaller/buildinfo.InstallerGitHash=$(HASH)' \
+	-X 'vencordinstaller/buildinfo.InstallerTag=$(VERSION)'
 TAGS    	?= static mygo_nowebview
 POSTFIX 	:=
 
@@ -24,6 +26,7 @@ LDFLAGS 	+= -H=windowsgui
 endif
 
 export CGO_ENABLED := 0
+GO_BUILD = go build -v -trimpath -buildvcs=false -tags "$(TAGS)" -ldflags "$(LDFLAGS)"
 
 # macOS specific
 MACOS_ARCHS := $(ARCH)
@@ -38,12 +41,7 @@ build:
 
 ifeq ($(PLATFORM),darwin)
 	for arch in $(MACOS_ARCHS); do \
-		GOOS=$(PLATFORM) \
-		GOARCH=$$arch \
-		go build \
-			-v \
-			-tags "$(TAGS)" \
-			-ldflags "$(LDFLAGS)" \
+		GOOS=$(PLATFORM) GOARCH=$$arch $(GO_BUILD) \
 			-o build/installer-$$arch; \
 	done
 ifeq ($(ARCH),universal)
@@ -87,17 +85,12 @@ endif # DMG
 endif # CLI
 
 else ifeq ($(PLATFORM),windows) # PLATFORM
-	go-winres make --product-version "git-tag"
-	GOOS=$(PLATFORM) GOARCH=$(ARCH) \
-		go build -v -tags "$(TAGS)" \
-		-ldflags "$(LDFLAGS)" \
+	go-winres make --product-version "$(VERSION)"
+	GOOS=$(PLATFORM) GOARCH=$(ARCH) $(GO_BUILD) \
 		-o build/VencordInstaller$(POSTFIX).exe
 
 else # PLATFORM
-	GOOS=$(PLATFORM) GOARCH=$(ARCH) go build \
-		-v \
-		-tags "$(TAGS)" \
-		-ldflags "$(LDFLAGS)" \
+	GOOS=$(PLATFORM) GOARCH=$(ARCH) $(GO_BUILD) \
 		-o build/VencordInstaller$(POSTFIX)-$(PLATFORM)
 	chmod +x build/VencordInstaller$(POSTFIX)-$(PLATFORM)
 endif
@@ -136,6 +129,7 @@ help:
 		'  ARCH=<arch>      Target architecture (amd64, arm64, 386, universal (macOS only))' \
 		'  IDENTITY=<id>    Code signing identity for macOS (default: -)' \
 		'  VERSION=<ver>    Version string (default: latest git tag)' \
+		'  HASH=<hash>      Commit hash (default: short git hash)' \
 		'' \
 		'Examples:' \
 		'  make clean' \
