@@ -13,7 +13,7 @@ CLI 		?= 0
 DMG 		?= 0
 
 LDFLAGS 	?= -s -w -X 'vencordinstaller/buildinfo.InstallerGitHash=$(HASH)' -X 'vencordinstaller/buildinfo.InstallerTag=$(VERSION)'
-TAGS    	?= static
+TAGS    	?= static mygo_nowebview
 POSTFIX 	:=
 
 ifeq ($(CLI),1)
