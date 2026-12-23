@@ -1,4 +1,4 @@
-//go:build !cli && !windows
+//go:build !windows
 
 package gui
 
